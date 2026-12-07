@@ -37,6 +37,9 @@
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+  <!-- Supabase JS SDK v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <style>
     /* Adaptive Theme Variables (Light & Dark) */
     :root {
@@ -132,6 +135,10 @@
       </div>
     </div>
     <div class="flex items-center gap-2">
+      <button onclick="openAuthModal()" id="mobile-auth-btn" class="px-2.5 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold flex items-center gap-1.5 transition" title="Conta & Sincronização Supabase">
+        <span id="mobile-sync-indicator" class="w-2 h-2 rounded-full bg-slate-400"></span>
+        <span id="mobile-auth-label" class="max-w-[85px] truncate">Entrar</span>
+      </button>
       <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Alternar Tema Claro/Escuro">
         <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
         <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-indigo-600"></i>
@@ -209,17 +216,22 @@
 
     <!-- Cloud Sync Status Footer -->
     <div class="p-4 border-t border-slate-200 dark:border-slate-800/80">
-      <div class="bg-slate-100 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800/90 rounded-xl p-3">
-        <div class="flex items-center justify-between mb-1.5">
-          <div class="flex items-center gap-2">
-            <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span id="sync-provider-label" class="text-xs font-semibold text-slate-800 dark:text-slate-200">Armazenamento Local</span>
+      <div class="bg-slate-100 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800/90 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+            <span id="sync-provider-label" class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">Offline / Local</span>
           </div>
-          <button onclick="triggerManualSync()" class="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 font-medium flex items-center gap-1" title="Sincronizar Agora">
-            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+          <button onclick="triggerManualSync()" class="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 font-medium flex items-center gap-1 shrink-0" title="Sincronizar Agora">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           </button>
         </div>
-        <p id="sync-status-desc" class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Pronto para valores reais. Conecte Supabase ou Firebase na aba Cloud.</p>
+        <p id="sync-status-desc" class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed truncate">Entre com Supabase para sincronizar aparelhos.</p>
+        <div id="sidebar-auth-actions" class="pt-1 flex items-center gap-1.5">
+          <button onclick="openAuthModal()" class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition">
+            Entrar / Sincronizar
+          </button>
+        </div>
       </div>
     </div>
   </aside>
@@ -235,7 +247,25 @@
         <h2 id="page-title" class="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Visão Geral Financeira</h2>
         <p id="page-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Acompanhe saldos, faturas, previsões de cobertura e fluxo de caixa</p>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5">
+        <!-- Auth & Realtime Sync Pill -->
+        <div id="desktop-auth-bar" class="flex items-center gap-2 bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700/80 rounded-xl px-3 py-1.5">
+          <span id="desktop-sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <div class="text-left">
+            <span id="desktop-auth-email" class="block text-[11px] font-semibold text-slate-800 dark:text-slate-200 max-w-[160px] truncate">Modo Local</span>
+            <span id="desktop-sync-state" class="block text-[10px] text-slate-500 dark:text-slate-400 leading-none">Offline / Local</span>
+          </div>
+          <button onclick="triggerManualSync()" id="desktop-sync-now-btn" class="hidden p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 transition" title="Sincronizar Agora">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          </button>
+          <button onclick="openAuthModal()" id="desktop-login-btn" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition">
+            Entrar / Sincronizar
+          </button>
+          <button onclick="handleSupabaseLogout()" id="desktop-logout-btn" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 text-[11px] font-semibold transition">
+            Sair
+          </button>
+        </div>
+
         <button onclick="toggleTheme()" class="px-3.5 py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 transition" title="Alternar Modo Claro / Escuro">
           <i data-lucide="sun" class="w-4 h-4 hidden dark:inline text-amber-400"></i>
           <i data-lucide="moon" class="w-4 h-4 inline dark:hidden text-indigo-600"></i>
@@ -657,11 +687,11 @@
               <div class="flex items-center gap-2.5">
                 <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">S</div>
                 <div>
-                  <h4 class="text-base font-bold text-slate-900 dark:text-white">Integração Supabase (PostgreSQL)</h4>
-                  <p class="text-xs text-slate-500 dark:text-slate-400">Sincronização via REST API / PostgREST</p>
+                  <h4 class="text-base font-bold text-slate-900 dark:text-white">Supabase Auth + Realtime Sync</h4>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Multi-dispositivo via PostgreSQL & RLS</p>
                 </div>
               </div>
-              <span id="supabase-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Desconectado</span>
+              <span id="supabase-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Não configurado</span>
             </div>
 
             <div class="space-y-3">
@@ -673,35 +703,43 @@
                 <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Supabase Anon Public Key</label>
                 <input id="sb-key" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="app-field w-full rounded-xl px-3.5 py-2 text-xs font-mono focus:outline-none focus:border-emerald-500" />
               </div>
-              <div class="flex items-center gap-2 pt-1">
-                <button onclick="saveCloudConfig('supabase')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">Salvar & Ativar Supabase</button>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button onclick="saveCloudConfig('supabase')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">Salvar Credenciais</button>
+                <button onclick="openAuthModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">Abrir Login Supabase</button>
                 <button onclick="testCloudConnection('supabase')" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition">Testar Conexão</button>
               </div>
             </div>
           </div>
 
-          <!-- Firebase Config -->
+          <!-- Multi-device Sync Status Card -->
           <div class="glass-card rounded-2xl p-6 space-y-4">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">F</div>
+                <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                  <i data-lucide="smartphone" class="w-5 h-5"></i>
+                </div>
                 <div>
-                  <h4 class="text-base font-bold text-slate-900 dark:text-white">Integração Firebase (Firestore)</h4>
-                  <p class="text-xs text-slate-500 dark:text-slate-400">Sincronização via Cloud Firestore REST</p>
+                  <h4 class="text-base font-bold text-slate-900 dark:text-white">Sincronização entre Aparelhos</h4>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">PC, Celular e Tablet em tempo real</p>
                 </div>
               </div>
-              <span id="firebase-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Desconectado</span>
+              <span id="realtime-channel-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Inativo</span>
             </div>
 
-            <div class="space-y-3">
-              <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Firebase Config JSON (apiKey e projectId)</label>
-                <textarea id="fb-config" rows="4" placeholder='{"apiKey": "AIzaSy...", "projectId": "sd-value-app", "authDomain": "..."}' class="app-field w-full rounded-xl px-3.5 py-2 text-xs font-mono focus:outline-none focus:border-amber-500"></textarea>
-              </div>
-              <div class="flex items-center gap-2 pt-1">
-                <button onclick="saveCloudConfig('firebase')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition">Salvar & Ativar Firebase</button>
-                <button onclick="testCloudConnection('firebase')" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition">Testar Conexão</button>
-              </div>
+            <div id="cloud-account-summary" class="bg-slate-100 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2 text-xs text-slate-700 dark:text-slate-300">
+              <p>Faça login com sua conta Supabase para ativar o canal <strong>Realtime</strong> e manter seus lançamentos, cartões e notas sempre idênticos em todos os dispositivos.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="triggerManualSync()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sincronizar Agora
+              </button>
+              <button onclick="pullFromSupabaseCloud(true)" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition">
+                Baixar da Nuvem
+              </button>
+              <button onclick="pushToSupabaseCloud(true)" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition">
+                Enviar Local p/ Nuvem
+              </button>
             </div>
           </div>
         </div>
@@ -713,98 +751,62 @@
             <div class="flex items-center justify-between">
               <h4 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <i data-lucide="terminal" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
-                Schema SQL para Supabase
+                SQL Completo (Tabela + RLS + Realtime)
               </h4>
               <button onclick="copyCodeBlock('supabase-sql-code')" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1.5">
                 <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar SQL
               </button>
             </div>
-            <pre id="supabase-sql-code" class="bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl p-3.5 text-[11px] font-mono text-slate-800 dark:text-slate-300 overflow-x-auto max-h-64 leading-relaxed">-- Execute no SQL Editor do seu projeto Supabase
-CREATE TABLE IF NOT EXISTS sd_value_categories (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  type TEXT NOT NULL,
-  color TEXT NOT NULL,
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+            <pre id="supabase-sql-code" class="bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl p-3.5 text-[11px] font-mono text-slate-800 dark:text-slate-300 overflow-x-auto max-h-72 leading-relaxed">-- 1. Execute no SQL Editor do seu projeto Supabase
+CREATE TABLE IF NOT EXISTS public.sd_value_user_data (
+  user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS sd_value_transactions (
-  id TEXT PRIMARY KEY,
-  type TEXT NOT NULL,
-  description TEXT NOT NULL,
-  amount NUMERIC(12,2) NOT NULL,
-  date DATE NOT NULL,
-  category_id TEXT,
-  payment_method TEXT NOT NULL,
-  status TEXT NOT NULL,
-  is_recurring BOOLEAN DEFAULT FALSE,
-  card_id TEXT,
-  invoice_month TEXT,
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
+-- 2. Habilitar Row Level Security (RLS)
+ALTER TABLE public.sd_value_user_data ENABLE ROW LEVEL SECURITY;
 
-CREATE TABLE IF NOT EXISTS sd_value_cards (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  brand TEXT,
-  credit_limit NUMERIC(12,2) NOT NULL,
-  best_day INT NOT NULL,
-  due_day INT NOT NULL,
-  color_hex TEXT,
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
+-- 3. Políticas de acesso isoladas por usuário autenticado
+DROP POLICY IF EXISTS "Users can select own data" ON public.sd_value_user_data;
+CREATE POLICY "Users can select own data"
+  ON public.sd_value_user_data FOR SELECT
+  USING (auth.uid() = user_id);
 
-CREATE TABLE IF NOT EXISTS sd_value_card_purchases (
-  id TEXT PRIMARY KEY,
-  card_id TEXT REFERENCES sd_value_cards(id) ON DELETE CASCADE,
-  description TEXT NOT NULL,
-  purchase_date DATE NOT NULL,
-  total_amount NUMERIC(12,2) NOT NULL,
-  installments_count INT NOT NULL,
-  category_id TEXT,
-  is_adjustment BOOLEAN DEFAULT FALSE,
-  installments_json JSONB NOT NULL,
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
+DROP POLICY IF EXISTS "Users can insert own data" ON public.sd_value_user_data;
+CREATE POLICY "Users can insert own data"
+  ON public.sd_value_user_data FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
 
-CREATE TABLE IF NOT EXISTS sd_value_notes (
-  date_key TEXT PRIMARY KEY,
-  content TEXT NOT NULL,
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);</pre>
+DROP POLICY IF EXISTS "Users can update own data" ON public.sd_value_user_data;
+CREATE POLICY "Users can update own data"
+  ON public.sd_value_user_data FOR UPDATE
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete own data" ON public.sd_value_user_data;
+CREATE POLICY "Users can delete own data"
+  ON public.sd_value_user_data FOR DELETE
+  USING (auth.uid() = user_id);
+
+-- 4. Ativar sincronização em tempo real (Supabase Realtime)
+ALTER PUBLICATION supabase_realtime ADD TABLE public.sd_value_user_data;</pre>
           </div>
 
-          <!-- GitHub Pages & Firestore Rules -->
+          <!-- GitHub Pages & Auth Setup Guide -->
           <div class="glass-card rounded-2xl p-6 space-y-4">
             <div>
               <h4 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-2">
                 <i data-lucide="github" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
-                Deploy Rápido no GitHub Pages
+                Deploy no GitHub Pages & Configuração Auth
               </h4>
               <ol class="text-xs text-slate-700 dark:text-slate-300 space-y-1.5 list-decimal list-inside bg-slate-100 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-800 rounded-xl p-3.5 leading-relaxed">
-                <li>Crie um repositório no GitHub (ex: <code class="text-emerald-600 dark:text-emerald-400">sd-value-financas</code>).</li>
-                <li>Salve este arquivo único como <code class="text-emerald-600 dark:text-emerald-400">index.html</code> na raiz do repositório.</li>
-                <li>Acesse <strong>Settings → Pages</strong> no repositório GitHub.</li>
-                <li>Em <strong>Build and deployment</strong>, selecione <code class="text-indigo-600 dark:text-indigo-300">Deploy from a branch</code> → <code class="text-indigo-600 dark:text-indigo-300">main / (root)</code> e salve.</li>
-                <li>Seu app estará online em <code class="text-emerald-600 dark:text-emerald-400">https://seu-usuario.github.io/sd-value-financas/</code>.</li>
+                <li>No Supabase, execute o <strong>SQL Completo</strong> ao lado no menu <em>SQL Editor</em>.</li>
+                <li>Em <strong>Authentication → URL Configuration</strong> no Supabase, adicione a URL do seu GitHub Pages em <em>Site URL</em> e <em>Redirect URLs</em>.</li>
+                <li>Opcional: preencha <code class="text-emerald-600 dark:text-emerald-400">DEFAULT_SUPABASE_URL</code> e <code class="text-emerald-600 dark:text-emerald-400">DEFAULT_SUPABASE_ANON_KEY</code> no topo do script para já abrir conectado em qualquer aparelho.</li>
+                <li>Publique este <code class="text-emerald-600 dark:text-emerald-400">index.html</code> na branch <code class="text-indigo-600 dark:text-indigo-300">main</code> com GitHub Pages ativado.</li>
+                <li>Entre com o mesmo e-mail e senha no celular e no computador para sincronizar automaticamente.</li>
               </ol>
-            </div>
-
-            <div>
-              <div class="flex items-center justify-between mb-1.5">
-                <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300">Regras Firestore (Firebase)</h4>
-                <button onclick="copyCodeBlock('firestore-rules-code')" class="text-[11px] text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1">
-                  <i data-lucide="copy" class="w-3 h-3"></i> Copiar Regras
-                </button>
-              </div>
-              <pre id="firestore-rules-code" class="bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl p-3 text-[11px] font-mono text-slate-800 dark:text-slate-300 overflow-x-auto">rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /sd_value_backups/{userId} {
-      allow read, write: if true; // Restrinja com request.auth != null em produção
-    }
-  }
-}</pre>
             </div>
           </div>
         </div>
@@ -1153,12 +1155,149 @@ service cloud.firestore {
   </div>
 
   <!-- ===================================================================== -->
+  <!-- MODAL 7: AUTENTICAÇÃO SUPABASE & CONFIGURAÇÃO MULTI-DISPOSITIVO       -->
+  <!-- ===================================================================== -->
+  <div id="modal-auth" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl max-w-md w-full p-6 shadow-2xl my-auto space-y-5">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+            <i data-lucide="cloud" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Conta & Sincronização Cloud</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Acesse seus dados em qualquer celular ou PC</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-auth')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Collapsible Supabase Project Setup inside Auth Modal -->
+      <div class="bg-slate-100 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+            <i data-lucide="server" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
+            Servidor Supabase
+          </span>
+          <button type="button" onclick="toggleAuthServerFields()" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+            Configurar URL / Key
+          </button>
+        </div>
+        <div id="auth-server-fields" class="hidden space-y-2 pt-1">
+          <input id="modal-sb-url" type="url" placeholder="https://seu-projeto.supabase.co" class="app-field w-full rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:border-emerald-500" />
+          <input id="modal-sb-key" type="password" placeholder="Supabase Anon Key" class="app-field w-full rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:border-emerald-500" />
+          <button type="button" onclick="saveSupabaseFromAuthModal()" class="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+            Conectar Servidor Supabase
+          </button>
+        </div>
+      </div>
+
+      <!-- Logged-in View -->
+      <div id="auth-logged-in-view" class="hidden space-y-4">
+        <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Conectado via Supabase</span>
+          <p id="auth-user-email-display" class="text-sm font-bold text-slate-900 dark:text-white break-all"></p>
+          <p id="auth-last-sync-display" class="text-[11px] text-slate-600 dark:text-slate-400">Sincronização em tempo real ativa.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="triggerManualSync()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sincronizar Agora
+          </button>
+          <button type="button" onclick="handleSupabaseLogout()" class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Sair da Conta
+          </button>
+        </div>
+      </div>
+
+      <!-- Login / Sign Up View -->
+      <div id="auth-guest-view" class="space-y-4">
+        <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
+          <button type="button" id="tab-auth-login" onclick="setAuthMode('login')" class="py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition">
+            Entrar
+          </button>
+          <button type="button" id="tab-auth-signup" onclick="setAuthMode('signup')" class="py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+            Criar Conta
+          </button>
+        </div>
+        <input type="hidden" id="auth-mode" value="login" />
+
+        <form onsubmit="handleSupabaseAuthSubmit(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">E-mail</label>
+            <input id="auth-email" type="email" required placeholder="voce@exemplo.com" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Senha</label>
+              <button type="button" onclick="handlePasswordReset()" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline">Esqueci a senha</button>
+            </div>
+            <input id="auth-password" type="password" minlength="6" required placeholder="Mínimo 6 caracteres" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+
+          <button type="submit" id="auth-submit-btn" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/20 transition">
+            Entrar e Sincronizar
+          </button>
+        </form>
+
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+          <span class="flex-shrink mx-3 text-[10px] uppercase tracking-wider text-slate-400">ou acesso rápido</span>
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+        </div>
+
+        <button type="button" onclick="handleMagicLinkLogin()" class="w-full py-2.5 px-4 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center justify-center gap-2 transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i>
+          Enviar Link Mágico por E-mail
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 8: RESOLUÇÃO DE CONFLITO NUVEM VS LOCAL                         -->
+  <!-- ===================================================================== -->
+  <div id="modal-sync-conflict" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+          <i data-lucide="git-merge" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">Dados Locais e na Nuvem Detectados</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Escolha qual base deseja manter sincronizada entre seus aparelhos</p>
+        </div>
+      </div>
+
+      <div id="conflict-details-box" class="bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-xs space-y-1.5 text-slate-700 dark:text-slate-300">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="flex flex-col gap-2 pt-1">
+        <button onclick="resolveSyncConflict('cloud')" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+          Carregar Dados da Nuvem (Recomendado)
+        </button>
+        <button onclick="resolveSyncConflict('local')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+          Enviar Dados Deste Aparelho para a Nuvem
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
   <!-- ===================================================================== -->
   <script>
     /*************************************************************************
-     * 1. STATE, THEME & HYBRID STORAGE (LOCAL + SUPABASE / FIREBASE)
+     * 1. STATE, THEME & SUPABASE MULTI-DEVICE SYNC CONFIGURATION
      *************************************************************************/
+    // Opcional para deploy fixo no GitHub Pages: preencha suas credenciais públicas do Supabase abaixo
+    const DEFAULT_SUPABASE_URL = '';
+    const DEFAULT_SUPABASE_ANON_KEY = '';
+
     const STORAGE_KEY = 'sd_value_production_state_v1';
     const CLOUD_CFG_KEY = 'sd_value_cloud_cfg_v1';
     const THEME_KEY = 'sd_value_theme_v1';
@@ -1169,16 +1308,25 @@ service cloud.firestore {
       cards: [],
       cardPurchases: [],
       notes: {}, // { 'YYYY-MM-DD': 'texto da nota' }
-      paidInvoices: {} // { 'cardId_YYYY-MM': true }
+      paidInvoices: {}, // { 'cardId_YYYY-MM': true }
+      updatedAt: null
     };
 
     let cloudConfig = {
-      activeProvider: 'local', // 'local' | 'supabase' | 'firebase'
-      supabase: { url: '', key: '' },
-      firebase: { apiKey: '', projectId: '', raw: '' }
+      supabase: {
+        url: DEFAULT_SUPABASE_URL,
+        key: DEFAULT_SUPABASE_ANON_KEY
+      }
     };
 
-    // UI View State — inicia dinamicamente no mês e ano atuais para uso real imediato
+    let supabaseClient = null;
+    let currentUser = null;
+    let realtimeChannel = null;
+    let syncDebounceTimer = null;
+    let isApplyingRemoteSnapshot = false;
+    let pendingCloudSnapshot = null;
+    let lastSyncedAtLabel = null;
+
     const now = new Date();
     let currentYear = now.getFullYear();
     let currentMonth = now.getMonth();
@@ -1186,61 +1334,60 @@ service cloud.firestore {
     let txFilter = 'all';
     let selectedCardId = null;
     let selectedCalendarDate = null;
-
-    // Chart.js Instances
     let timelineChartInstance = null;
     let categoryChartInstance = null;
 
-    // Categorias Padrão Essenciais para Lançamentos Reais
     const DEFAULT_CATEGORIES = [
-      { id: 'cat_salario', name: 'Salário', type: 'income', color: '#10b981' },
-      { id: 'cat_outras_receitas', name: 'Outras Receitas', type: 'income', color: '#059669' },
-      { id: 'cat_presente_reembolso', name: 'Reembolso / Extras', type: 'income', color: '#14b8a6' },
+      { id: 'cat_salario', name: 'Salário / Renda', type: 'income', color: '#10b981' },
+      { id: 'cat_extras', name: 'Outras Receitas', type: 'income', color: '#06b6d4' },
+      { id: 'cat_moradia', name: 'Moradia & Contas', type: 'expense', color: '#6366f1' },
       { id: 'cat_alimentacao', name: 'Alimentação', type: 'expense', color: '#f59e0b' },
-      { id: 'cat_contas_servicos', name: 'Contas e Serviços', type: 'expense', color: '#6366f1' },
-      { id: 'cat_moradia', name: 'Moradia', type: 'expense', color: '#3b82f6' },
-      { id: 'cat_transporte', name: 'Transporte', type: 'expense', color: '#06b6d4' },
-      { id: 'cat_compras', name: 'Compras', type: 'expense', color: '#ec4899' },
-      { id: 'cat_saude', name: 'Saúde', type: 'expense', color: '#ef4444' },
-      { id: 'cat_lazer', name: 'Lazer', type: 'expense', color: '#a855f7' },
-      { id: 'cat_educacao', name: 'Educação', type: 'expense', color: '#8b5cf6' },
-      { id: 'cat_outros_gastos', name: 'Outros Gastos', type: 'expense', color: '#f43f5e' },
-      { id: 'cat_outros', name: 'Outros', type: 'both', color: '#64748b' }
+      { id: 'cat_transporte', name: 'Transporte', type: 'expense', color: '#3b82f6' },
+      { id: 'cat_saude', name: 'Saúde & Bem-estar', type: 'expense', color: '#ec4899' },
+      { id: 'cat_lazer', name: 'Lazer & Assinaturas', type: 'expense', color: '#8b5cf6' },
+      { id: 'cat_educacao', name: 'Educação', type: 'expense', color: '#14b8a6' },
+      { id: 'cat_outros', name: 'Outros Gastos', type: 'expense', color: '#64748b' }
     ];
 
-    // Paleta Expandida de 12 Cores para Cartões de Crédito
     const CARD_COLOR_PALETTE = [
-      { hex: '#8A05BE', name: 'Roxo Ultravioleta' },
-      { hex: '#FF7A00', name: 'Laranja Inter' },
-      { hex: '#18181B', name: 'Preto Carbono Black' },
-      { hex: '#059669', name: 'Verde Esmeralda' },
-      { hex: '#0284C7', name: 'Azul Royal' },
-      { hex: '#002D72', name: 'Azul Marinho Prime' },
-      { hex: '#DC2626', name: 'Vermelho Rubi' },
-      { hex: '#B45309', name: 'Dourado Gold' },
-      { hex: '#DB2777', name: 'Rosa Magenta' },
-      { hex: '#0891B2', name: 'Ciano Oceano' },
-      { hex: '#4F46E5', name: 'Índigo Noturno' },
-      { hex: '#475569', name: 'Grafite Titanium' }
+      { name: 'Roxo Ultravioleta', hex: '#8A05BE' },
+      { name: 'Laranja Inter', hex: '#FF7A00' },
+      { name: 'Preto Carbono Black', hex: '#18181B' },
+      { name: 'Verde Esmeralda', hex: '#059669' },
+      { name: 'Azul Royal', hex: '#2563EB' },
+      { name: 'Azul Marinho Prime', hex: '#002D72' },
+      { name: 'Vermelho Rubi', hex: '#DC2626' },
+      { name: 'Dourado Gold', hex: '#B45309' },
+      { name: 'Rosa Magenta', hex: '#DB2777' },
+      { name: 'Ciano Oceano', hex: '#0284C7' },
+      { name: 'Índigo Noturno', hex: '#4338CA' },
+      { name: 'Grafite Titanium', hex: '#475569' }
     ];
 
     /*************************************************************************
-     * 2. THEME MANAGEMENT (DARK / LIGHT MODE)
+     * 2. THEME MANAGEMENT (LIGHT / DARK MODE)
      *************************************************************************/
     function initTheme() {
-      const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      const htmlEl = document.documentElement;
       if (savedTheme === 'light') {
-        document.documentElement.classList.remove('dark');
+        htmlEl.classList.remove('dark');
       } else {
-        document.documentElement.classList.add('dark');
+        htmlEl.classList.add('dark');
       }
     }
 
     function toggleTheme() {
-      const isDark = document.documentElement.classList.toggle('dark');
-      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      const htmlEl = document.documentElement;
+      const willBeDark = !htmlEl.classList.contains('dark');
+      if (willBeDark) {
+        htmlEl.classList.add('dark');
+        localStorage.setItem(THEME_KEY, 'dark');
+      } else {
+        htmlEl.classList.remove('dark');
+        localStorage.setItem(THEME_KEY, 'light');
+      }
       renderAll();
-      showToast(isDark ? 'Modo escuro ativado' : 'Modo claro ativado', 'info');
     }
 
     function isDarkMode() {
@@ -1248,32 +1395,10 @@ service cloud.firestore {
     }
 
     /*************************************************************************
-     * 3. UTILITY FUNCTIONS
+     * 3. UTILITY & FORMATTING FUNCTIONS
      *************************************************************************/
     function uid(prefix = 'id') {
-      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
-    }
-
-    function msToIsoDateBR(ms) {
-      if (typeof ms === 'string' && /^\d{4}-\d{2}-\d{2}/.test(ms)) {
-        return ms.slice(0, 10);
-      }
-      const num = Number(ms);
-      if (!num || isNaN(num)) return `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-01`;
-      const brDate = new Date(num - 3 * 60 * 60 * 1000);
-      const y = brDate.getUTCFullYear();
-      const m = String(brDate.getUTCMonth() + 1).padStart(2, '0');
-      const d = String(brDate.getUTCDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    function darkenHex(hex, factor = 0.45) {
-      if (!hex || !hex.startsWith('#')) return '#0f172a';
-      const clean = hex.replace('#', '');
-      const r = Math.max(0, Math.floor(parseInt(clean.substring(0, 2), 16) * factor));
-      const g = Math.max(0, Math.floor(parseInt(clean.substring(2, 4), 16) * factor));
-      const b = Math.max(0, Math.floor(parseInt(clean.substring(4, 6), 16) * factor));
-      return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     }
 
     function formatBRL(value) {
@@ -1281,13 +1406,27 @@ service cloud.firestore {
       return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     }
 
+    function formatDateBR(isoStr) {
+      if (!isoStr) return '';
+      const [y, m, d] = isoStr.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function msToIsoDateBR(ms) {
+      const d = new Date(Number(ms) - 3 * 3600 * 1000);
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(d.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
     function getMonthKey(year, monthIndex) {
       return `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
     }
 
-    function addMonthsToKey(monthKey, offset) {
+    function addMonthsToKey(monthKey, delta) {
       const [y, m] = monthKey.split('-').map(Number);
-      const d = new Date(y, (m - 1) + offset, 1);
+      const d = new Date(y, (m - 1) + delta, 1);
       return getMonthKey(d.getFullYear(), d.getMonth());
     }
 
@@ -1302,28 +1441,32 @@ service cloud.firestore {
       return d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '');
     }
 
-    function formatDateBR(isoDate) {
-      if (!isoDate) return '';
-      const [y, m, d] = isoDate.split('-');
-      return `${d}/${m}/${y}`;
-    }
-
     function clampDay(year, monthIndex, day) {
-      const lastDay = new Date(year, monthIndex + 1, 0).getDate();
-      return Math.min(day, lastDay);
+      const maxDay = new Date(year, monthIndex + 1, 0).getDate();
+      return Math.min(day, maxDay);
     }
 
-    function showToast(message, type = 'success') {
+    function darkenHex(hex, factor = 0.4) {
+      const clean = (hex || '#8A05BE').replace('#', '');
+      if (clean.length !== 6) return '#0f172a';
+      const r = Math.max(0, Math.floor(parseInt(clean.slice(0, 2), 16) * (1 - factor)));
+      const g = Math.max(0, Math.floor(parseInt(clean.slice(2, 4), 16) * (1 - factor)));
+      const b = Math.max(0, Math.floor(parseInt(clean.slice(4, 6), 16) * (1 - factor)));
+      return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+    }
+
+    function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
+      if (!container) return;
       const colors = {
-        success: 'bg-white dark:bg-slate-900 border-emerald-500 text-emerald-700 dark:text-emerald-200',
-        error: 'bg-white dark:bg-slate-900 border-rose-500 text-rose-700 dark:text-rose-200',
-        warning: 'bg-white dark:bg-slate-900 border-amber-500 text-amber-700 dark:text-amber-200',
-        info: 'bg-white dark:bg-slate-900 border-indigo-500 text-indigo-700 dark:text-indigo-200'
+        success: 'bg-emerald-600 text-white border-emerald-400/40',
+        error: 'bg-rose-600 text-white border-rose-400/40',
+        warning: 'bg-amber-600 text-white border-amber-400/40',
+        info: 'bg-slate-800 text-slate-100 border-slate-600/50'
       };
-      toast.className = `pointer-events-auto border ${colors[type] || colors.info} rounded-xl px-4 py-3 shadow-2xl text-xs font-medium flex items-center justify-between gap-3 transition-all duration-300`;
-      toast.innerHTML = `<span>${message}</span>`;
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
       container.appendChild(toast);
       setTimeout(() => {
         toast.style.opacity = '0';
@@ -1333,7 +1476,7 @@ service cloud.firestore {
     }
 
     /*************************************************************************
-     * 4. PERSISTENCE & CLOUD SYNC ENGINE (CLEAN PRODUCTION START)
+     * 4. PERSISTENCE, SUPABASE AUTH & REALTIME MULTI-DEVICE SYNC ENGINE
      *************************************************************************/
     function initCleanState() {
       state = {
@@ -1342,8 +1485,18 @@ service cloud.firestore {
         cards: [],
         cardPurchases: [],
         notes: {},
-        paidInvoices: {}
+        paidInvoices: {},
+        updatedAt: null
       };
+    }
+
+    function hasMeaningfulLocalData() {
+      return (
+        state.transactions.length > 0 ||
+        state.cards.length > 0 ||
+        state.cardPurchases.length > 0 ||
+        Object.keys(state.notes || {}).length > 0
+      );
     }
 
     function loadState() {
@@ -1357,29 +1510,37 @@ service cloud.firestore {
             cards: parsed.cards || [],
             cardPurchases: parsed.cardPurchases || [],
             notes: parsed.notes || {},
-            paidInvoices: parsed.paidInvoices || {}
+            paidInvoices: parsed.paidInvoices || {},
+            updatedAt: parsed.updatedAt || null
           };
         } else {
           initCleanState();
-          saveState();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         }
 
         const rawCloud = localStorage.getItem(CLOUD_CFG_KEY);
         if (rawCloud) {
-          cloudConfig = { ...cloudConfig, ...JSON.parse(rawCloud) };
+          const parsedCloud = JSON.parse(rawCloud);
+          cloudConfig.supabase.url = parsedCloud.supabase?.url || DEFAULT_SUPABASE_URL;
+          cloudConfig.supabase.key = parsedCloud.supabase?.key || DEFAULT_SUPABASE_ANON_KEY;
         }
       } catch (err) {
         console.error('Erro ao carregar dados:', err);
         initCleanState();
       }
+      initSupabaseClient();
       updateCloudUIStatus();
     }
 
-    function saveState() {
+    function saveState(skipCloudPush = false) {
       try {
+        if (!isApplyingRemoteSnapshot) {
+          state.updatedAt = new Date().toISOString();
+        }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        if (cloudConfig.activeProvider !== 'local') {
-          syncToCloudBackground();
+
+        if (!skipCloudPush && !isApplyingRemoteSnapshot && currentUser && supabaseClient) {
+          scheduleDebouncedCloudPush();
         }
       } catch (err) {
         console.error('Erro ao salvar estado:', err);
@@ -1387,55 +1548,429 @@ service cloud.firestore {
       }
     }
 
-    async function syncToCloudBackground() {
-      const dot = document.getElementById('sync-dot');
-      if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+    function setSyncVisualState(statusType, customText = null) {
+      // statusType: 'offline' | 'syncing' | 'synced' | 'error'
+      const dotConfigs = {
+        offline: 'w-2 h-2 rounded-full bg-slate-400',
+        syncing: 'w-2 h-2 rounded-full bg-amber-400 animate-ping',
+        synced: 'w-2 h-2 rounded-full bg-emerald-500',
+        error: 'w-2 h-2 rounded-full bg-rose-500'
+      };
+      const textConfigs = {
+        offline: 'Offline / Local',
+        syncing: 'Sincronizando...',
+        synced: customText || 'Sincronizado',
+        error: 'Erro de Sincronização'
+      };
 
-      try {
-        if (cloudConfig.activeProvider === 'supabase' && cloudConfig.supabase.url && cloudConfig.supabase.key) {
-          await fetch(`${cloudConfig.supabase.url}/rest/v1/sd_value_notes`, {
-            method: 'POST',
-            headers: {
-              'apikey': cloudConfig.supabase.key,
-              'Authorization': `Bearer ${cloudConfig.supabase.key}`,
-              'Content-Type': 'application/json',
-              'Prefer': 'resolution=merge-duplicates'
-            },
-            body: JSON.stringify({
-              date_key: '__FULL_BACKUP_SNAPSHOT__',
-              content: JSON.stringify(state),
-              updated_at: new Date().toISOString()
-            })
-          });
-        } else if (cloudConfig.activeProvider === 'firebase' && cloudConfig.firebase.projectId && cloudConfig.firebase.apiKey) {
-          const url = `https://firestore.googleapis.com/v1/projects/${cloudConfig.firebase.projectId}/databases/(default)/documents/sd_value_backups/default_user?key=${cloudConfig.firebase.apiKey}`;
-          await fetch(url, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              fields: {
-                payload: { stringValue: JSON.stringify(state) },
-                updatedAt: { stringValue: new Date().toISOString() }
-              }
-            })
-          });
-        }
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-      } catch (e) {
-        console.warn('Sync remoto pendente (modo offline ativo):', e);
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      const dotClass = dotConfigs[statusType] || dotConfigs.offline;
+      const labelText = textConfigs[statusType];
+
+      ['sync-dot', 'desktop-sync-dot', 'mobile-sync-indicator'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.className = dotClass;
+      });
+
+      const deskState = document.getElementById('desktop-sync-state');
+      if (deskState) deskState.textContent = labelText;
+
+      const sideLabel = document.getElementById('sync-provider-label');
+      if (sideLabel) {
+        sideLabel.textContent = currentUser ? labelText : 'Offline / Local';
       }
     }
 
-    async function triggerManualSync() {
-      if (cloudConfig.activeProvider === 'local') {
-        saveState();
-        showToast('Dados salvos com segurança no armazenamento local!', 'success');
+    function initSupabaseClient() {
+      const url = (cloudConfig.supabase?.url || '').trim();
+      const key = (cloudConfig.supabase?.key || '').trim();
+
+      if (!url || !key || !window.supabase) {
+        supabaseClient = null;
         return;
       }
-      showToast(`Sincronizando com ${cloudConfig.activeProvider.toUpperCase()}...`, 'info');
-      await syncToCloudBackground();
-      showToast('Sincronização concluída!', 'success');
+
+      try {
+        supabaseClient = window.supabase.createClient(url, key, {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true
+          }
+        });
+
+        supabaseClient.auth.onAuthStateChange(async (event, session) => {
+          const prevUserId = currentUser?.id;
+          currentUser = session?.user || null;
+          updateCloudUIStatus();
+
+          if (currentUser && currentUser.id !== prevUserId) {
+            await onUserAuthenticated(event === 'SIGNED_IN');
+          } else if (!currentUser) {
+            unsubscribeRealtime();
+            setSyncVisualState('offline');
+          }
+        });
+
+        supabaseClient.auth.getSession().then(async ({ data }) => {
+          if (data?.session?.user) {
+            currentUser = data.session.user;
+            updateCloudUIStatus();
+            await onUserAuthenticated(false);
+          }
+        });
+      } catch (e) {
+        console.error('Falha ao inicializar cliente Supabase:', e);
+        supabaseClient = null;
+      }
+    }
+
+    async function onUserAuthenticated(isFreshInteractiveLogin = false) {
+      if (!currentUser || !supabaseClient) return;
+      subscribeRealtimeChannel();
+      await pullFromSupabaseCloud(false, isFreshInteractiveLogin);
+    }
+
+    function subscribeRealtimeChannel() {
+      if (!supabaseClient || !currentUser) return;
+      unsubscribeRealtime();
+
+      realtimeChannel = supabaseClient
+        .channel(`sd_value_sync_${currentUser.id}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'sd_value_user_data',
+            filter: `user_id=eq.${currentUser.id}`
+          },
+          payload => {
+            const record = payload.new;
+            if (!record || !record.payload) return;
+            const remoteUpdated = record.updated_at || record.payload.updatedAt;
+            if (remoteUpdated && state.updatedAt && remoteUpdated <= state.updatedAt) {
+              return;
+            }
+            applyRemoteState(record.payload, remoteUpdated);
+            showToast('Dados atualizados automaticamente de outro aparelho!', 'info');
+          }
+        )
+        .subscribe(status => {
+          const rtBadge = document.getElementById('realtime-channel-badge');
+          if (rtBadge) {
+            if (status === 'SUBSCRIBED') {
+              rtBadge.textContent = 'Realtime Ativo';
+              rtBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300';
+            } else {
+              rtBadge.textContent = status;
+            }
+          }
+        });
+    }
+
+    function unsubscribeRealtime() {
+      if (realtimeChannel && supabaseClient) {
+        supabaseClient.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+      const rtBadge = document.getElementById('realtime-channel-badge');
+      if (rtBadge) {
+        rtBadge.textContent = 'Inativo';
+        rtBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400';
+      }
+    }
+
+    function applyRemoteState(remotePayload, remoteUpdatedAt) {
+      isApplyingRemoteSnapshot = true;
+      try {
+        state = {
+          categories: remotePayload.categories?.length ? remotePayload.categories : DEFAULT_CATEGORIES.map(c => ({ ...c })),
+          transactions: remotePayload.transactions || [],
+          cards: remotePayload.cards || [],
+          cardPurchases: remotePayload.cardPurchases || [],
+          notes: remotePayload.notes || {},
+          paidInvoices: remotePayload.paidInvoices || {},
+          updatedAt: remoteUpdatedAt || remotePayload.updatedAt || new Date().toISOString()
+        };
+        saveState(true);
+        renderAll();
+        lastSyncedAtLabel = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        setSyncVisualState('synced', `Sincronizado (${lastSyncedAtLabel})`);
+        updateCloudUIStatus();
+      } finally {
+        isApplyingRemoteSnapshot = false;
+      }
+    }
+
+    function scheduleDebouncedCloudPush() {
+      setSyncVisualState('syncing');
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = setTimeout(() => {
+        pushToSupabaseCloud(false);
+      }, 900);
+    }
+
+    async function pushToSupabaseCloud(notifyUser = false) {
+      if (!currentUser || !supabaseClient) {
+        if (notifyUser) showToast('Entre na sua conta Supabase primeiro.', 'warning');
+        return;
+      }
+
+      setSyncVisualState('syncing');
+      const nowIso = state.updatedAt || new Date().toISOString();
+      state.updatedAt = nowIso;
+
+      try {
+        const { error } = await supabaseClient
+          .from('sd_value_user_data')
+          .upsert(
+            {
+              user_id: currentUser.id,
+              payload: state,
+              updated_at: nowIso
+            },
+            { onConflict: 'user_id' }
+          );
+
+        if (error) throw error;
+
+        lastSyncedAtLabel = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        setSyncVisualState('synced', `Sincronizado (${lastSyncedAtLabel})`);
+        updateCloudUIStatus();
+        if (notifyUser) showToast('Dados enviados para a nuvem com sucesso!', 'success');
+      } catch (err) {
+        console.error('Erro ao enviar dados ao Supabase:', err);
+        setSyncVisualState('error');
+        if (notifyUser) showToast(`Erro ao sincronizar: ${err.message || 'verifique a tabela SQL'}`, 'error');
+      }
+    }
+
+    async function pullFromSupabaseCloud(notifyUser = false, checkConflictOnLogin = false) {
+      if (!currentUser || !supabaseClient) {
+        if (notifyUser) showToast('Entre na sua conta Supabase primeiro.', 'warning');
+        return;
+      }
+
+      setSyncVisualState('syncing');
+      try {
+        const { data, error } = await supabaseClient
+          .from('sd_value_user_data')
+          .select('payload, updated_at')
+          .eq('user_id', currentUser.id)
+          .maybeSingle();
+
+        if (error) throw error;
+
+        if (!data || !data.payload) {
+          // Primeira vez na nuvem: envia dados locais automaticamente
+          await pushToSupabaseCloud(false);
+          if (notifyUser) showToast('Base local enviada para sua nova conta na nuvem!', 'success');
+          return;
+        }
+
+        const remotePayload = data.payload;
+        const remoteHasData =
+          (remotePayload.transactions?.length || 0) > 0 ||
+          (remotePayload.cards?.length || 0) > 0 ||
+          (remotePayload.cardPurchases?.length || 0) > 0;
+
+        if (checkConflictOnLogin && hasMeaningfulLocalData() && remoteHasData && !notifyUser) {
+          // Pergunta ao usuário se prefere baixar da nuvem ou subir o local
+          pendingCloudSnapshot = { payload: remotePayload, updatedAt: data.updated_at };
+          const box = document.getElementById('conflict-details-box');
+          if (box) {
+            box.innerHTML = `
+              <p>• <strong>Neste aparelho:</strong> ${state.transactions.length} lançamento(s) e ${state.cards.length} cartão(ões).</p>
+              <p>• <strong>Na nuvem (${currentUser.email}):</strong> ${remotePayload.transactions?.length || 0} lançamento(s) e ${remotePayload.cards?.length || 0} cartão(ões).</p>
+            `;
+          }
+          openModal('modal-sync-conflict');
+          setSyncVisualState('synced');
+          return;
+        }
+
+        applyRemoteState(remotePayload, data.updated_at);
+        if (notifyUser) showToast('Dados atualizados a partir da nuvem!', 'success');
+      } catch (err) {
+        console.error('Erro ao baixar dados do Supabase:', err);
+        setSyncVisualState('error');
+        if (notifyUser) showToast(`Erro ao baixar dados: ${err.message || 'verifique o SQL'}`, 'error');
+      }
+    }
+
+    async function resolveSyncConflict(choice) {
+      closeModal('modal-sync-conflict');
+      if (choice === 'cloud' && pendingCloudSnapshot) {
+        applyRemoteState(pendingCloudSnapshot.payload, pendingCloudSnapshot.updatedAt);
+        showToast('Dados da nuvem carregados neste aparelho!', 'success');
+      } else if (choice === 'local') {
+        await pushToSupabaseCloud(true);
+      }
+      pendingCloudSnapshot = null;
+    }
+
+    async function triggerManualSync() {
+      if (!currentUser || !supabaseClient) {
+        saveState(true);
+        openAuthModal();
+        showToast('Entre na sua conta Supabase para sincronizar entre aparelhos.', 'info');
+        return;
+      }
+      await pushToSupabaseCloud(true);
+    }
+
+    // Auth Modal Controls
+    function openAuthModal() {
+      const urlInput = document.getElementById('modal-sb-url');
+      const keyInput = document.getElementById('modal-sb-key');
+      if (urlInput) urlInput.value = cloudConfig.supabase?.url || '';
+      if (keyInput) keyInput.value = cloudConfig.supabase?.key || '';
+
+      const serverFields = document.getElementById('auth-server-fields');
+      if (serverFields) {
+        if (!cloudConfig.supabase?.url || !cloudConfig.supabase?.key) {
+          serverFields.classList.remove('hidden');
+        } else {
+          serverFields.classList.add('hidden');
+        }
+      }
+
+      updateCloudUIStatus();
+      openModal('modal-auth');
+      lucide.createIcons();
+    }
+
+    function toggleAuthServerFields() {
+      const el = document.getElementById('auth-server-fields');
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function saveSupabaseFromAuthModal() {
+      const url = document.getElementById('modal-sb-url').value.trim().replace(/\/$/, '');
+      const key = document.getElementById('modal-sb-key').value.trim();
+      if (!url || !key) {
+        showToast('Informe a Project URL e a Anon Key do Supabase.', 'warning');
+        return;
+      }
+      cloudConfig.supabase = { url, key };
+      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudConfig));
+      initSupabaseClient();
+      updateCloudUIStatus();
+      document.getElementById('auth-server-fields').classList.add('hidden');
+      showToast('Servidor Supabase conectado! Agora faça login ou crie sua conta.', 'success');
+    }
+
+    function setAuthMode(mode) {
+      document.getElementById('auth-mode').value = mode;
+      const btnLogin = document.getElementById('tab-auth-login');
+      const btnSignup = document.getElementById('tab-auth-signup');
+      const submitBtn = document.getElementById('auth-submit-btn');
+
+      if (mode === 'login') {
+        btnLogin.className = 'py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition';
+        btnSignup.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+        submitBtn.textContent = 'Entrar e Sincronizar';
+      } else {
+        btnSignup.className = 'py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white transition';
+        btnLogin.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+        submitBtn.textContent = 'Criar Conta e Sincronizar';
+      }
+    }
+
+    async function handleSupabaseAuthSubmit(e) {
+      e.preventDefault();
+      if (!supabaseClient) {
+        document.getElementById('auth-server-fields').classList.remove('hidden');
+        showToast('Configure primeiro a URL e Anon Key do Supabase acima.', 'warning');
+        return;
+      }
+
+      const mode = document.getElementById('auth-mode').value;
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const submitBtn = document.getElementById('auth-submit-btn');
+      const origText = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Autenticando...';
+
+      try {
+        if (mode === 'signup') {
+          const { data, error } = await supabaseClient.auth.signUp({ email, password });
+          if (error) throw error;
+          if (data?.session) {
+            closeModal('modal-auth');
+            showToast('Conta criada e conectada com sucesso!', 'success');
+          } else {
+            showToast('Conta criada! Verifique seu e-mail para confirmar o cadastro.', 'info');
+          }
+        } else {
+          const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          closeModal('modal-auth');
+          showToast('Login realizado! Sincronizando seus dados...', 'success');
+        }
+      } catch (err) {
+        showToast(err.message || 'Falha na autenticação Supabase.', 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = origText;
+      }
+    }
+
+    async function handleMagicLinkLogin() {
+      if (!supabaseClient) {
+        document.getElementById('auth-server-fields').classList.remove('hidden');
+        showToast('Configure primeiro a URL e Anon Key do Supabase.', 'warning');
+        return;
+      }
+      const email = document.getElementById('auth-email').value.trim();
+      if (!email) {
+        showToast('Digite seu e-mail para receber o link mágico.', 'warning');
+        return;
+      }
+      try {
+        const { error } = await supabaseClient.auth.signInWithOtp({
+          email,
+          options: { emailRedirectTo: window.location.href.split('#')[0] }
+        });
+        if (error) throw error;
+        showToast('Link mágico enviado! Verifique sua caixa de entrada.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Erro ao enviar link mágico.', 'error');
+      }
+    }
+
+    async function handlePasswordReset() {
+      if (!supabaseClient) {
+        showToast('Configure primeiro o servidor Supabase.', 'warning');
+        return;
+      }
+      const email = document.getElementById('auth-email').value.trim();
+      if (!email) {
+        showToast('Informe seu e-mail acima para recuperar a senha.', 'warning');
+        return;
+      }
+      try {
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.href.split('#')[0]
+        });
+        if (error) throw error;
+        showToast('E-mail de redefinição de senha enviado!', 'success');
+      } catch (err) {
+        showToast(err.message || 'Erro ao solicitar redefinição.', 'error');
+      }
+    }
+
+    async function handleSupabaseLogout() {
+      if (supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
+      currentUser = null;
+      unsubscribeRealtime();
+      setSyncVisualState('offline');
+      updateCloudUIStatus();
+      closeModal('modal-auth');
+      showToast('Você saiu da conta. Modo local ativo.', 'info');
     }
 
     // Conversor compatível com backups externos ('Backup Finanças Pessoais - *.json')
@@ -3204,28 +3739,89 @@ service cloud.firestore {
      * 12. CLOUD CONFIG, BACKUP & EXPORT/IMPORT
      *************************************************************************/
     function updateCloudUIStatus() {
-      const label = document.getElementById('sync-provider-label');
-      const desc = document.getElementById('sync-status-desc');
       const sbBadge = document.getElementById('supabase-badge');
-      const fbBadge = document.getElementById('firebase-badge');
+      const hasConfig = !!(cloudConfig.supabase?.url && cloudConfig.supabase?.key);
 
-      if (cloudConfig.supabase?.url) document.getElementById('sb-url').value = cloudConfig.supabase.url;
-      if (cloudConfig.supabase?.key) document.getElementById('sb-key').value = cloudConfig.supabase.key;
-      if (cloudConfig.firebase?.raw) document.getElementById('fb-config').value = cloudConfig.firebase.raw;
+      if (cloudConfig.supabase?.url && document.getElementById('sb-url')) {
+        document.getElementById('sb-url').value = cloudConfig.supabase.url;
+      }
+      if (cloudConfig.supabase?.key && document.getElementById('sb-key')) {
+        document.getElementById('sb-key').value = cloudConfig.supabase.key;
+      }
 
-      if (cloudConfig.activeProvider === 'supabase') {
-        label.textContent = 'Supabase Cloud Ativo';
-        desc.textContent = 'Sincronização automática habilitada com PostgreSQL.';
-        sbBadge.textContent = 'Conectado';
-        sbBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300';
-      } else if (cloudConfig.activeProvider === 'firebase') {
-        label.textContent = 'Firebase Cloud Ativo';
-        desc.textContent = 'Sincronização automática habilitada com Firestore.';
-        fbBadge.textContent = 'Conectado';
-        fbBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-700 dark:text-amber-300';
+      if (sbBadge) {
+        if (currentUser) {
+          sbBadge.textContent = 'Conectado';
+          sbBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300';
+        } else if (hasConfig) {
+          sbBadge.textContent = 'Servidor Pronto';
+          sbBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-500/20 text-indigo-700 dark:text-indigo-300';
+        } else {
+          sbBadge.textContent = 'Não configurado';
+          sbBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400';
+        }
+      }
+
+      // Desktop & Mobile Header Auth Elements
+      const deskEmail = document.getElementById('desktop-auth-email');
+      const deskLoginBtn = document.getElementById('desktop-login-btn');
+      const deskLogoutBtn = document.getElementById('desktop-logout-btn');
+      const deskSyncBtn = document.getElementById('desktop-sync-now-btn');
+      const mobLabel = document.getElementById('mobile-auth-label');
+      const sideDesc = document.getElementById('sync-status-desc');
+      const sideActions = document.getElementById('sidebar-auth-actions');
+      const authLoggedView = document.getElementById('auth-logged-in-view');
+      const authGuestView = document.getElementById('auth-guest-view');
+      const cloudSummary = document.getElementById('cloud-account-summary');
+
+      if (currentUser) {
+        if (deskEmail) deskEmail.textContent = currentUser.email;
+        if (deskLoginBtn) deskLoginBtn.classList.add('hidden');
+        if (deskLogoutBtn) deskLogoutBtn.classList.remove('hidden');
+        if (deskSyncBtn) deskSyncBtn.classList.remove('hidden');
+        if (mobLabel) mobLabel.textContent = currentUser.email.split('@')[0];
+        if (sideDesc) sideDesc.textContent = currentUser.email;
+        if (sideActions) {
+          sideActions.innerHTML = `
+            <button onclick="openAuthModal()" class="flex-1 py-1.5 px-2 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-semibold transition">Conta</button>
+            <button onclick="handleSupabaseLogout()" class="py-1.5 px-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 text-[11px] font-semibold transition">Sair</button>
+          `;
+        }
+        if (authLoggedView && authGuestView) {
+          authLoggedView.classList.remove('hidden');
+          authGuestView.classList.add('hidden');
+          document.getElementById('auth-user-email-display').textContent = currentUser.email;
+          document.getElementById('auth-last-sync-display').textContent = lastSyncedAtLabel
+            ? `Última sincronização às ${lastSyncedAtLabel}`
+            : 'Sincronização em tempo real ativa entre dispositivos.';
+        }
+        if (cloudSummary) {
+          cloudSummary.innerHTML = `
+            <p class="font-semibold text-emerald-700 dark:text-emerald-400">Conta conectada: ${currentUser.email}</p>
+            <p>Qualquer lançamento, alteração de fatura ou nota feita neste aparelho será replicada instantaneamente para seus outros dispositivos conectados.</p>
+          `;
+        }
       } else {
-        label.textContent = 'Armazenamento Local';
-        desc.textContent = 'Pronto para valores reais. Conecte Supabase ou Firebase na aba Cloud.';
+        if (deskEmail) deskEmail.textContent = 'Modo Local';
+        if (deskLoginBtn) deskLoginBtn.classList.remove('hidden');
+        if (deskLogoutBtn) deskLogoutBtn.classList.add('hidden');
+        if (deskSyncBtn) deskSyncBtn.classList.add('hidden');
+        if (mobLabel) mobLabel.textContent = 'Entrar';
+        if (sideDesc) sideDesc.textContent = 'Entre com Supabase para sincronizar aparelhos.';
+        if (sideActions) {
+          sideActions.innerHTML = `
+            <button onclick="openAuthModal()" class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition">Entrar / Sincronizar</button>
+          `;
+        }
+        if (authLoggedView && authGuestView) {
+          authLoggedView.classList.add('hidden');
+          authGuestView.classList.remove('hidden');
+        }
+        if (cloudSummary) {
+          cloudSummary.innerHTML = `
+            <p>Faça login com sua conta Supabase para ativar o canal <strong>Realtime</strong> e manter seus lançamentos, cartões e notas sempre idênticos em todos os dispositivos.</p>
+          `;
+        }
       }
     }
 
@@ -3238,46 +3834,29 @@ service cloud.firestore {
           return;
         }
         cloudConfig.supabase = { url, key };
-        cloudConfig.activeProvider = 'supabase';
-      } else if (provider === 'firebase') {
-        const raw = document.getElementById('fb-config').value.trim();
-        try {
-          const parsed = JSON.parse(raw);
-          if (!parsed.apiKey || !parsed.projectId) throw new Error('Campos inválidos');
-          cloudConfig.firebase = { apiKey: parsed.apiKey, projectId: parsed.projectId, raw };
-          cloudConfig.activeProvider = 'firebase';
-        } catch (err) {
-          showToast('JSON do Firebase inválido. Verifique apiKey e projectId.', 'error');
-          return;
-        }
+        localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudConfig));
+        initSupabaseClient();
+        updateCloudUIStatus();
+        showToast('Credenciais Supabase salvas! Clique em "Abrir Login Supabase" para entrar.', 'success');
       }
-
-      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudConfig));
-      updateCloudUIStatus();
-      syncToCloudBackground();
-      showToast(`Integração com ${provider.toUpperCase()} salva e ativada!`, 'success');
     }
 
     async function testCloudConnection(provider) {
-      showToast(`Testando conexão com ${provider.toUpperCase()}...`, 'info');
+      showToast('Testando conexão com Supabase...', 'info');
       try {
-        if (provider === 'supabase') {
-          const url = document.getElementById('sb-url').value.trim().replace(/\/$/, '');
-          const key = document.getElementById('sb-key').value.trim();
-          const res = await fetch(`${url}/rest/v1/`, {
-            headers: { apikey: key, Authorization: `Bearer ${key}` }
-          });
-          if (res.ok) showToast('Conexão com Supabase validada com sucesso!', 'success');
-          else showToast(`Resposta HTTP ${res.status}. Verifique URL/Key e tabelas.`, 'warning');
-        } else {
-          const raw = document.getElementById('fb-config').value.trim();
-          const parsed = JSON.parse(raw);
-          const res = await fetch(`https://firestore.googleapis.com/v1/projects/${parsed.projectId}/databases/(default)/documents?key=${parsed.apiKey}`);
-          if (res.ok || res.status === 403) showToast('Projeto Firebase localizado com sucesso!', 'success');
-          else showToast(`Erro HTTP ${res.status} ao consultar Firebase.`, 'warning');
+        const url = document.getElementById('sb-url').value.trim().replace(/\/$/, '');
+        const key = document.getElementById('sb-key').value.trim();
+        if (!url || !key) {
+          showToast('Informe a Project URL e a Anon Key.', 'warning');
+          return;
         }
+        const res = await fetch(`${url}/rest/v1/`, {
+          headers: { apikey: key, Authorization: `Bearer ${key}` }
+        });
+        if (res.ok) showToast('Conexão com Supabase validada com sucesso!', 'success');
+        else showToast(`Resposta HTTP ${res.status}. Verifique URL e Anon Key.`, 'warning');
       } catch (err) {
-        showToast('Não foi possível conectar. Verifique as credenciais ou CORS.', 'error');
+        showToast('Não foi possível conectar. Verifique URL e CORS.', 'error');
       }
     }
 
