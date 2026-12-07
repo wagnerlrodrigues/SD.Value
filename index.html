@@ -1,0 +1,3394 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SD.Value — Sistema de Finanças Pessoais</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              950: '#060913',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* Adaptive Theme Variables (Light & Dark) */
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-surface: rgba(255, 255, 255, 0.92);
+      --bg-input: #ffffff;
+      --border-subtle: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --scroll-track: #e2e8f0;
+      --scroll-thumb: #94a3b8;
+    }
+
+    html.dark {
+      --bg-app: #060913;
+      --bg-surface: rgba(15, 23, 42, 0.82);
+      --bg-input: #020617;
+      --border-subtle: rgba(51, 65, 85, 0.65);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --scroll-track: #0f172a;
+      --scroll-thumb: #334155;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--scroll-track);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--scroll-thumb);
+      border-radius: 9999px;
+    }
+
+    /* Glassmorphism & Card Depth */
+    .glass-card {
+      background: var(--bg-surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    /* Global Adaptive Form Fields */
+    .app-field {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+    .app-field::placeholder {
+      color: #64748b;
+    }
+    html:not(.dark) .app-field {
+      color-scheme: light;
+    }
+    html.dark .app-field {
+      color-scheme: dark;
+    }
+
+    /* Hide number input arrows */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 selection:bg-emerald-500/30 selection:text-emerald-700 dark:selection:text-emerald-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Mobile Top Header -->
+  <header class="lg:hidden sticky top-0 z-30 glass-card border-b border-slate-200 dark:border-slate-800/80 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+        <span class="font-mono font-bold text-white text-sm">SD</span>
+      </div>
+      <div>
+        <h1 class="font-bold text-base tracking-tight text-slate-900 dark:text-white leading-none">SD.<span class="text-emerald-600 dark:text-emerald-400">Value</span></h1>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Finanças Pessoais</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Alternar Tema Claro/Escuro">
+        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+        <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-indigo-600"></i>
+      </button>
+      <button onclick="openTransactionModal()" class="p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition active:scale-95" title="Novo Lançamento">
+        <i data-lucide="plus" class="w-5 h-5"></i>
+      </button>
+      <button onclick="toggleMobileSidebar()" class="p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-72 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-r border-slate-200 dark:border-slate-800/80 transform -translate-x-full lg:translate-x-0 lg:static lg:flex lg:flex-col transition-transform duration-200 ease-out">
+    <!-- Brand -->
+    <div class="p-6 border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <i data-lucide="trending-up" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white">SD.<span class="text-emerald-600 dark:text-emerald-400">Value</span></h1>
+          <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 tracking-wider uppercase">Personal Finance OS</span>
+        </div>
+      </div>
+      <button onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Global Month Selector -->
+    <div class="px-4 pt-5 pb-2">
+      <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2 px-2">Período de Referência</label>
+      <div class="flex items-center justify-between bg-slate-100 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-xl p-1.5">
+        <button onclick="changeMonth(-1)" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition" title="Mês Anterior">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <div class="text-center">
+          <span id="current-month-label" class="text-sm font-semibold text-slate-900 dark:text-white capitalize">Dezembro 2026</span>
+        </div>
+        <button onclick="changeMonth(1)" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition" title="Próximo Mês">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Links -->
+    <nav class="flex-1 px-4 py-4 space-y-1.5 overflow-y-auto">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition-all bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <span>Dashboard</span>
+      </button>
+      <button onclick="switchTab('transactions')" data-tab="transactions" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all border border-transparent">
+        <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+        <span>Lançamentos</span>
+      </button>
+      <button onclick="switchTab('cards')" data-tab="cards" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all border border-transparent">
+        <i data-lucide="credit-card" class="w-4 h-4"></i>
+        <span>Cartões de Crédito</span>
+      </button>
+      <button onclick="switchTab('calendar')" data-tab="calendar" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all border border-transparent">
+        <i data-lucide="calendar-days" class="w-4 h-4"></i>
+        <span>Calendário & Previsão</span>
+      </button>
+      <button onclick="switchTab('categories')" data-tab="categories" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all border border-transparent">
+        <i data-lucide="tags" class="w-4 h-4"></i>
+        <span>Categorias</span>
+      </button>
+      <button onclick="switchTab('cloud')" data-tab="cloud" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all border border-transparent">
+        <i data-lucide="cloud-cog" class="w-4 h-4"></i>
+        <span>Cloud & GitHub</span>
+      </button>
+    </nav>
+
+    <!-- Cloud Sync Status Footer -->
+    <div class="p-4 border-t border-slate-200 dark:border-slate-800/80">
+      <div class="bg-slate-100 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800/90 rounded-xl p-3">
+        <div class="flex items-center justify-between mb-1.5">
+          <div class="flex items-center gap-2">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="sync-provider-label" class="text-xs font-semibold text-slate-800 dark:text-slate-200">Armazenamento Local</span>
+          </div>
+          <button onclick="triggerManualSync()" class="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 font-medium flex items-center gap-1" title="Sincronizar Agora">
+            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+          </button>
+        </div>
+        <p id="sync-status-desc" class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Pronto para valores reais. Conecte Supabase ou Firebase na aba Cloud.</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Sidebar Overlay on Mobile -->
+  <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 min-w-0 flex flex-col">
+    <!-- Top Desktop Action Bar -->
+    <div class="hidden lg:flex items-center justify-between px-8 py-5 border-b border-slate-200 dark:border-slate-800/70 bg-white/80 dark:bg-slate-950/70 backdrop-blur-md sticky top-0 z-20">
+      <div>
+        <h2 id="page-title" class="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Visão Geral Financeira</h2>
+        <p id="page-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Acompanhe saldos, faturas, previsões de cobertura e fluxo de caixa</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="toggleTheme()" class="px-3.5 py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 transition" title="Alternar Modo Claro / Escuro">
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:inline text-amber-400"></i>
+          <i data-lucide="moon" class="w-4 h-4 inline dark:hidden text-indigo-600"></i>
+          <span class="hidden dark:inline">Modo Claro</span>
+          <span class="inline dark:hidden">Modo Escuro</span>
+        </button>
+        <button onclick="openCardPurchaseModal()" class="px-4 py-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-sm font-medium flex items-center gap-2 transition">
+          <i data-lucide="credit-card" class="w-4 h-4"></i>
+          <span>Compra no Cartão</span>
+        </button>
+        <button onclick="openTransactionModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 text-sm font-semibold flex items-center gap-2 transition active:scale-95">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Novo Lançamento</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Content Container -->
+    <div class="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+      <!-- ========================================================= -->
+      <!-- TAB 1: DASHBOARD                                          -->
+      <!-- ========================================================= -->
+      <section id="tab-dashboard" class="tab-content space-y-6">
+        <!-- Smart Cashflow Alert Banner -->
+        <div id="dashboard-alert-banner" class="rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
+          <!-- Dynamically populated -->
+        </div>
+
+        <!-- 5 KPI Cards Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+          <!-- KPI 1: Receitas Totais -->
+          <div class="glass-card rounded-2xl p-5 relative overflow-hidden group">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Receitas Totais</span>
+              <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div id="kpi-income-total" class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tracking-tight">R$ 0,00</div>
+            <p id="kpi-income-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Recebido: R$ 0,00</p>
+          </div>
+
+          <!-- KPI 2: Despesas Totais -->
+          <div class="glass-card rounded-2xl p-5 relative overflow-hidden">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Despesas Totais</span>
+              <div class="w-8 h-8 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                <i data-lucide="arrow-down-right" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div id="kpi-expense-total" class="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400 tracking-tight">R$ 0,00</div>
+            <p id="kpi-expense-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Pago: R$ 0,00</p>
+          </div>
+
+          <!-- KPI 3: Em Aberto -->
+          <div class="glass-card rounded-2xl p-5 relative overflow-hidden">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Em Aberto (A Pagar)</span>
+              <div class="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div id="kpi-open-expenses" class="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400 tracking-tight">R$ 0,00</div>
+            <p id="kpi-open-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">0 contas pendentes</p>
+          </div>
+
+          <!-- KPI 4: Saldo Atual vs Despesas Atuais -->
+          <div class="glass-card rounded-2xl p-5 relative overflow-hidden border-indigo-500/35">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">Saldo Atual vs Pendente</span>
+              <div class="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <i data-lucide="wallet" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div id="kpi-current-balance" class="text-2xl font-bold font-mono text-slate-900 dark:text-white tracking-tight">R$ 0,00</div>
+            <p id="kpi-current-vs-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Cobertura imediata</p>
+          </div>
+
+          <!-- KPI 5: Saldo Após Pago -->
+          <div class="glass-card rounded-2xl p-5 relative overflow-hidden border-emerald-500/35">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Saldo Após Pago</span>
+              <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center justify-center">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div id="kpi-projected-balance" class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-300 tracking-tight">R$ 0,00</div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Projeção final do mês</p>
+          </div>
+        </div>
+
+        <!-- Charts & Timeline Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- 6-Month Timeline Column Chart -->
+          <div class="lg:col-span-2 glass-card rounded-2xl p-5 sm:p-6 flex flex-col">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+              <div>
+                <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                  Timeline Financeira (6 Meses)
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">2 meses anteriores, mês atual e 3 meses futuros (inclui recorrentes e parcelas)</p>
+              </div>
+              <div class="flex items-center gap-3 text-xs">
+                <span class="flex items-center gap-1.5 text-slate-700 dark:text-slate-300"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Receitas</span>
+                <span class="flex items-center gap-1.5 text-slate-700 dark:text-slate-300"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block"></span> Despesas</span>
+              </div>
+            </div>
+            <div class="relative flex-1 min-h-[270px] w-full">
+              <canvas id="timelineChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Expenses by Category Doughnut + Payment Methods -->
+          <div class="glass-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-1">
+                <i data-lucide="pie-chart" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+                Despesas por Categoria
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Distribuição no mês selecionado</p>
+            </div>
+            <div class="relative h-52 w-full flex items-center justify-center">
+              <canvas id="categoryChart"></canvas>
+            </div>
+            <div id="payment-method-breakdown" class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-3 gap-2 text-center">
+              <!-- Populated dynamically: Boleto, Fatura, PIX -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Upcoming Events & Coverage Preview -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Upcoming Due Dates -->
+          <div class="glass-card rounded-2xl p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900 dark:text-white">Próximos Vencimentos & Entradas</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Clique para dar baixa ou editar rapidamente</p>
+              </div>
+              <button onclick="switchTab('transactions')" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Ver todos →</button>
+            </div>
+            <div id="dashboard-upcoming-list" class="space-y-2.5">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Credit Cards Snapshot -->
+          <div class="glass-card rounded-2xl p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900 dark:text-white">Faturas de Cartão no Mês</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Resumo de limite utilizado e vencimentos</p>
+              </div>
+              <button onclick="switchTab('cards')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Gerenciar cartões →</button>
+            </div>
+            <div id="dashboard-cards-list" class="space-y-3">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 2: LANÇAMENTOS (DESPESAS X RECEITAS)                  -->
+      <!-- ========================================================= -->
+      <section id="tab-transactions" class="tab-content hidden space-y-5">
+        <!-- Filter & Action Toolbar -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="setTxFilter('all')" data-txfilter="all" class="tx-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 transition">Todos</button>
+            <button onclick="setTxFilter('income')" data-txfilter="income" class="tx-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-200/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700/70 hover:bg-slate-300/70 dark:hover:bg-slate-800 transition">Receitas</button>
+            <button onclick="setTxFilter('expense')" data-txfilter="expense" class="tx-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-200/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700/70 hover:bg-slate-300/70 dark:hover:bg-slate-800 transition">Despesas</button>
+            <button onclick="setTxFilter('pending')" data-txfilter="pending" class="tx-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-200/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700/70 hover:bg-slate-300/70 dark:hover:bg-slate-800 transition">Em Aberto</button>
+            <button onclick="setTxFilter('paid')" data-txfilter="paid" class="tx-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-200/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700/70 hover:bg-slate-300/70 dark:hover:bg-slate-800 transition">Pagos / Recebidos</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="tx-category-filter" onchange="renderTransactions()" class="app-field rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-emerald-500">
+              <option value="all">Todas Categorias</option>
+            </select>
+            <select id="tx-payment-filter" onchange="renderTransactions()" class="app-field rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-emerald-500">
+              <option value="all">Todos Pagamentos</option>
+              <option value="PIX">PIX</option>
+              <option value="Boleto">Boleto</option>
+              <option value="Fatura de Cartão">Fatura de Cartão</option>
+              <option value="Débito/Dinheiro">Débito / Dinheiro</option>
+            </select>
+            <div class="relative flex-1 sm:w-52">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="tx-search" oninput="renderTransactions()" type="text" placeholder="Buscar descrição..." class="app-field w-full rounded-xl pl-8 pr-3 py-2 text-xs focus:outline-none focus:border-emerald-500" />
+            </div>
+            <button onclick="openTransactionModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Novo
+            </button>
+          </div>
+        </div>
+
+        <!-- Filtered Items Summary Bar (Totalizador Dinâmico) -->
+        <div id="filtered-summary-bar" class="glass-card rounded-2xl p-4 grid grid-cols-2 lg:grid-cols-4 gap-3 border-l-4 border-l-indigo-500">
+          <!-- Populated dynamically with count, filtered incomes, filtered expenses, and net filtered total -->
+        </div>
+
+        <!-- Transactions Table -->
+        <div class="glass-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th class="py-3.5 px-4">Status</th>
+                  <th class="py-3.5 px-4">Data</th>
+                  <th class="py-3.5 px-4">Descrição</th>
+                  <th class="py-3.5 px-4">Categoria</th>
+                  <th class="py-3.5 px-4">Pagamento</th>
+                  <th class="py-3.5 px-4 text-right">Valor</th>
+                  <th class="py-3.5 px-4 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="transactions-tbody" class="divide-y divide-slate-200/80 dark:divide-slate-800/60 text-sm">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 3: CARTÕES DE CRÉDITO                                 -->
+      <!-- ========================================================= -->
+      <section id="tab-cards" class="tab-content hidden space-y-6">
+        <!-- Cards Header Bar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Meus Cartões de Crédito</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Gerencie limites, melhor dia de compra, parcelamentos futuros, ajustes e pagamento de faturas</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="openCardPurchaseModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/20 transition">
+              <i data-lucide="shopping-bag" class="w-4 h-4"></i> Lançar Compra no Cartão
+            </button>
+            <button onclick="openCardModal()" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 transition">
+              <i data-lucide="plus" class="w-4 h-4"></i> Novo Cartão
+            </button>
+          </div>
+        </div>
+
+        <!-- Credit Cards Carousel / Grid -->
+        <div id="credit-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Selected Card Invoice Details & Installment Management -->
+        <div id="card-invoice-panel" class="glass-card rounded-2xl p-5 sm:p-6 space-y-6">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 4: CALENDÁRIO & PREVISÃO DE COBERTURA                 -->
+      <!-- ========================================================= -->
+      <section id="tab-calendar" class="tab-content hidden space-y-6">
+        <!-- Coverage Forecast Summary Banner -->
+        <div id="calendar-coverage-banner" class="glass-card rounded-2xl p-5 border-l-4 border-l-emerald-500">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Interactive Monthly Calendar Grid -->
+          <div class="xl:col-span-2 glass-card rounded-2xl p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div>
+                <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <i data-lucide="calendar" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                  Calendário Financeiro & Cobertura de Saldo
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Clique em qualquer dia para lançar, pagar, editar ou adicionar notas/comentários</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-[11px]">
+                <span class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Saldo Coberto</span>
+                <span class="flex items-center gap-1 text-rose-600 dark:text-rose-400"><span class="w-2 h-2 rounded-full bg-rose-500"></span> Descoberto / Negativo</span>
+                <span class="flex items-center gap-1 text-amber-600 dark:text-amber-300"><i data-lucide="sticky-note" class="w-3 h-3"></i> Nota</span>
+              </div>
+            </div>
+
+            <!-- Weekday Headers -->
+            <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+              <div>Dom</div>
+              <div>Seg</div>
+              <div>Ter</div>
+              <div>Qua</div>
+              <div>Qui</div>
+              <div>Sex</div>
+              <div>Sáb</div>
+            </div>
+
+            <!-- Calendar Days Container -->
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Chronological Payment Plan & Daily Cashflow Timeline -->
+          <div class="glass-card rounded-2xl p-5 flex flex-col max-h-[680px]">
+            <div class="mb-4">
+              <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="git-commit-vertical" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+                Plano de Pagamento Cronológico
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Evolução do saldo data a data (Receitas vs Despesas)</p>
+            </div>
+            <div id="chronological-ledger" class="flex-1 overflow-y-auto space-y-2.5 pr-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 5: CATEGORIAS                                         -->
+      <!-- ========================================================= -->
+      <section id="tab-categories" class="tab-content hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Create / Edit Category Form -->
+          <div class="glass-card rounded-2xl p-6 h-fit">
+            <h3 id="cat-form-title" class="text-base font-bold text-slate-900 dark:text-white mb-1">Nova Categoria</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Personalize categorias para organizar suas despesas e receitas</p>
+
+            <form id="category-form" onsubmit="saveCategory(event)" class="space-y-4">
+              <input type="hidden" id="cat-id" />
+              <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Nome da Categoria</label>
+                <input id="cat-name" type="text" required placeholder="Ex: Academia, Pets, Freelance..." class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Tipo Principal</label>
+                <select id="cat-type" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+                  <option value="expense">Despesa</option>
+                  <option value="income">Receita</option>
+                  <option value="both">Ambos</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Cor de Identificação</label>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <input id="cat-color" type="color" value="#10b981" class="app-field w-10 h-10 rounded-lg cursor-pointer p-0.5" />
+                  <div class="flex gap-1.5">
+                    <button type="button" onclick="document.getElementById('cat-color').value='#10b981'" class="w-7 h-7 rounded-full bg-emerald-500 border border-black/15 dark:border-white/20"></button>
+                    <button type="button" onclick="document.getElementById('cat-color').value='#6366f1'" class="w-7 h-7 rounded-full bg-indigo-500 border border-black/15 dark:border-white/20"></button>
+                    <button type="button" onclick="document.getElementById('cat-color').value='#f43f5e'" class="w-7 h-7 rounded-full bg-rose-500 border border-black/15 dark:border-white/20"></button>
+                    <button type="button" onclick="document.getElementById('cat-color').value='#f59e0b'" class="w-7 h-7 rounded-full bg-amber-500 border border-black/15 dark:border-white/20"></button>
+                    <button type="button" onclick="document.getElementById('cat-color').value='#06b6d4'" class="w-7 h-7 rounded-full bg-cyan-500 border border-black/15 dark:border-white/20"></button>
+                    <button type="button" onclick="document.getElementById('cat-color').value='#a855f7'" class="w-7 h-7 rounded-full bg-purple-500 border border-black/15 dark:border-white/20"></button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 pt-2">
+                <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+                  Salvar Categoria
+                </button>
+                <button type="button" onclick="resetCategoryForm()" class="py-2.5 px-3.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm transition">
+                  Limpar
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Categories List -->
+          <div class="lg:col-span-2 glass-card rounded-2xl p-6">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white mb-1">Categorias Cadastradas</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Categorias padrão do sistema e suas categorias personalizadas</p>
+            <div id="categories-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 6: CONFIGURAÇÕES, GITHUB & SUPABASE / FIREBASE        -->
+      <!-- ========================================================= -->
+      <section id="tab-cloud" class="tab-content hidden space-y-6">
+        <!-- Backup & Data Management -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="database-backup" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                Backup Portátil & Gerenciamento de Dados
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Exporte seus dados para JSON/CSV, importe backups externos ou limpe a base</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button onclick="exportDataJSON()" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar JSON
+              </button>
+              <button onclick="exportDataCSV()" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Exportar CSV
+              </button>
+              <label class="px-3.5 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importar JSON
+                <input type="file" accept=".json" onchange="importDataJSON(event)" class="hidden" />
+              </label>
+              <button onclick="confirmClearAllData()" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/30 text-xs font-semibold flex items-center gap-1.5 transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Zerar Dados
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cloud Backend Connectors (Supabase / Firebase) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Supabase Config -->
+          <div class="glass-card rounded-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">S</div>
+                <div>
+                  <h4 class="text-base font-bold text-slate-900 dark:text-white">Integração Supabase (PostgreSQL)</h4>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Sincronização via REST API / PostgREST</p>
+                </div>
+              </div>
+              <span id="supabase-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Desconectado</span>
+            </div>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Supabase Project URL</label>
+                <input id="sb-url" type="url" placeholder="https://seu-projeto.supabase.co" class="app-field w-full rounded-xl px-3.5 py-2 text-xs font-mono focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Supabase Anon Public Key</label>
+                <input id="sb-key" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="app-field w-full rounded-xl px-3.5 py-2 text-xs font-mono focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <button onclick="saveCloudConfig('supabase')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">Salvar & Ativar Supabase</button>
+                <button onclick="testCloudConnection('supabase')" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition">Testar Conexão</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Firebase Config -->
+          <div class="glass-card rounded-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">F</div>
+                <div>
+                  <h4 class="text-base font-bold text-slate-900 dark:text-white">Integração Firebase (Firestore)</h4>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Sincronização via Cloud Firestore REST</p>
+                </div>
+              </div>
+              <span id="firebase-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Desconectado</span>
+            </div>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Firebase Config JSON (apiKey e projectId)</label>
+                <textarea id="fb-config" rows="4" placeholder='{"apiKey": "AIzaSy...", "projectId": "sd-value-app", "authDomain": "..."}' class="app-field w-full rounded-xl px-3.5 py-2 text-xs font-mono focus:outline-none focus:border-amber-500"></textarea>
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <button onclick="saveCloudConfig('firebase')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition">Salvar & Ativar Firebase</button>
+                <button onclick="testCloudConnection('firebase')" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition">Testar Conexão</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SQL Schema & GitHub Pages Deploy Guide -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Supabase SQL Schema -->
+          <div class="glass-card rounded-2xl p-6 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="terminal" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                Schema SQL para Supabase
+              </h4>
+              <button onclick="copyCodeBlock('supabase-sql-code')" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1.5">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar SQL
+              </button>
+            </div>
+            <pre id="supabase-sql-code" class="bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl p-3.5 text-[11px] font-mono text-slate-800 dark:text-slate-300 overflow-x-auto max-h-64 leading-relaxed">-- Execute no SQL Editor do seu projeto Supabase
+CREATE TABLE IF NOT EXISTS sd_value_categories (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  color TEXT NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS sd_value_transactions (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  description TEXT NOT NULL,
+  amount NUMERIC(12,2) NOT NULL,
+  date DATE NOT NULL,
+  category_id TEXT,
+  payment_method TEXT NOT NULL,
+  status TEXT NOT NULL,
+  is_recurring BOOLEAN DEFAULT FALSE,
+  card_id TEXT,
+  invoice_month TEXT,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS sd_value_cards (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  brand TEXT,
+  credit_limit NUMERIC(12,2) NOT NULL,
+  best_day INT NOT NULL,
+  due_day INT NOT NULL,
+  color_hex TEXT,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS sd_value_card_purchases (
+  id TEXT PRIMARY KEY,
+  card_id TEXT REFERENCES sd_value_cards(id) ON DELETE CASCADE,
+  description TEXT NOT NULL,
+  purchase_date DATE NOT NULL,
+  total_amount NUMERIC(12,2) NOT NULL,
+  installments_count INT NOT NULL,
+  category_id TEXT,
+  is_adjustment BOOLEAN DEFAULT FALSE,
+  installments_json JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS sd_value_notes (
+  date_key TEXT PRIMARY KEY,
+  content TEXT NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);</pre>
+          </div>
+
+          <!-- GitHub Pages & Firestore Rules -->
+          <div class="glass-card rounded-2xl p-6 space-y-4">
+            <div>
+              <h4 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-2">
+                <i data-lucide="github" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+                Deploy Rápido no GitHub Pages
+              </h4>
+              <ol class="text-xs text-slate-700 dark:text-slate-300 space-y-1.5 list-decimal list-inside bg-slate-100 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-800 rounded-xl p-3.5 leading-relaxed">
+                <li>Crie um repositório no GitHub (ex: <code class="text-emerald-600 dark:text-emerald-400">sd-value-financas</code>).</li>
+                <li>Salve este arquivo único como <code class="text-emerald-600 dark:text-emerald-400">index.html</code> na raiz do repositório.</li>
+                <li>Acesse <strong>Settings → Pages</strong> no repositório GitHub.</li>
+                <li>Em <strong>Build and deployment</strong>, selecione <code class="text-indigo-600 dark:text-indigo-300">Deploy from a branch</code> → <code class="text-indigo-600 dark:text-indigo-300">main / (root)</code> e salve.</li>
+                <li>Seu app estará online em <code class="text-emerald-600 dark:text-emerald-400">https://seu-usuario.github.io/sd-value-financas/</code>.</li>
+              </ol>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300">Regras Firestore (Firebase)</h4>
+                <button onclick="copyCodeBlock('firestore-rules-code')" class="text-[11px] text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1">
+                  <i data-lucide="copy" class="w-3 h-3"></i> Copiar Regras
+                </button>
+              </div>
+              <pre id="firestore-rules-code" class="bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl p-3 text-[11px] font-mono text-slate-800 dark:text-slate-300 overflow-x-auto">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /sd_value_backups/{userId} {
+      allow read, write: if true; // Restrinja com request.auth != null em produção
+    }
+  }
+}</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: LANÇAMENTO DE DESPESA OU RECEITA                             -->
+  <!-- ===================================================================== -->
+  <div id="modal-transaction" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl max-w-lg w-full p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        <h3 id="tx-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Novo Lançamento</h3>
+        <button onclick="closeModal('modal-transaction')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="transaction-form" onsubmit="saveTransaction(event)" class="space-y-4 mt-4">
+        <input type="hidden" id="tx-id" />
+
+        <!-- Type Switch -->
+        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
+          <button type="button" id="btn-type-expense" onclick="setTxFormType('expense')" class="py-2 rounded-lg text-xs font-bold transition bg-rose-600 text-white">
+            Despesa (Saída)
+          </button>
+          <button type="button" id="btn-type-income" onclick="setTxFormType('income')" class="py-2 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            Receita (Entrada)
+          </button>
+        </div>
+        <input type="hidden" id="tx-type" value="expense" />
+
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Descrição</label>
+          <input id="tx-desc" type="text" required placeholder="Ex: Aluguel, Salário, Conta de Luz..." class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Valor (R$)</label>
+            <input id="tx-amount" type="number" step="0.01" min="0.01" required placeholder="0,00" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Data de Vencimento / Entrada</label>
+            <input id="tx-date" type="date" required class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Categoria</label>
+            <select id="tx-category" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Forma de Pagamento</label>
+            <select id="tx-payment" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+              <option value="PIX">PIX</option>
+              <option value="Boleto">Boleto</option>
+              <option value="Fatura de Cartão">Fatura de Cartão</option>
+              <option value="Débito/Dinheiro">Débito / Dinheiro</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center pt-1">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Status</label>
+            <select id="tx-status" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+              <option value="pending">Em Aberto (Pendente)</option>
+              <option value="paid">Pago / Recebido</option>
+            </select>
+          </div>
+          <div class="pt-4">
+            <label class="flex items-center gap-2.5 cursor-pointer select-none">
+              <input id="tx-recurring" type="checkbox" class="w-4 h-4 rounded-sm accent-emerald-500" />
+              <span class="text-xs text-slate-700 dark:text-slate-300 font-medium">Lançamento Recorrente Mensal</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modal-transaction')" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/20">Salvar Lançamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: CADASTRO / EDIÇÃO DE CARTÃO DE CRÉDITO                       -->
+  <!-- ===================================================================== -->
+  <div id="modal-card" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl max-w-md w-full p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        <h3 id="card-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Novo Cartão de Crédito</h3>
+        <button onclick="closeModal('modal-card')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="card-form" onsubmit="saveCard(event)" class="space-y-4 mt-4">
+        <input type="hidden" id="card-id" />
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Nome do Cartão / Banco</label>
+          <input id="card-name" type="text" required placeholder="Ex: Nubank, Inter, Itaú Black, Santander..." class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Bandeira</label>
+            <select id="card-brand" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500">
+              <option value="Mastercard">Mastercard</option>
+              <option value="Visa">Visa</option>
+              <option value="Elo">Elo</option>
+              <option value="Amex">American Express</option>
+              <option value="Hipercard">Hipercard</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Limite Total (R$)</label>
+            <input id="card-limit" type="number" step="0.01" min="1" required placeholder="5000.00" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Melhor Dia de Compra</label>
+            <input id="card-best-day" type="number" min="1" max="31" required placeholder="Ex: 3" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Dia de Vencimento</label>
+            <input id="card-due-day" type="number" min="1" max="31" required placeholder="Ex: 10" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Expanded Card Color Palette + Custom Hex Picker -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Cor do Cartão</label>
+            <span id="card-color-name-label" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">Roxo Ultravioleta</span>
+          </div>
+          <div id="card-color-swatches" class="grid grid-cols-6 gap-2 mb-2.5">
+            <!-- Populated dynamically with 12 rich colors -->
+          </div>
+          <div class="flex items-center justify-between bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2">
+            <span class="text-xs text-slate-600 dark:text-slate-400">Cor personalizada livre:</span>
+            <div class="flex items-center gap-2">
+              <span id="card-color-hex-text" class="text-xs font-mono text-slate-700 dark:text-slate-300">#8A05BE</span>
+              <input id="card-color-hex" type="color" value="#8A05BE" oninput="selectCardColorHex(this.value, 'Personalizada')" class="w-8 h-7 rounded-md cursor-pointer bg-transparent border-0" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modal-card')" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Salvar Cartão</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: LANÇAR COMPRA NO CARTÃO DE CRÉDITO                           -->
+  <!-- ===================================================================== -->
+  <div id="modal-card-purchase" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl max-w-lg w-full p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Nova Compra no Cartão</h3>
+        <button onclick="closeModal('modal-card-purchase')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="card-purchase-form" onsubmit="saveCardPurchase(event)" class="space-y-4 mt-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Cartão de Crédito</label>
+          <select id="cp-card-id" required class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Descrição da Compra</label>
+          <input id="cp-desc" type="text" required placeholder="Ex: Notebook, Supermercado, Passagem Aérea..." class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Data da Compra</label>
+            <input id="cp-date" type="date" required onchange="updatePurchasePreview()" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Categoria</label>
+            <select id="cp-category" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Input Mode: Total vs Installment Value -->
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Modo de Cálculo do Valor</label>
+          <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
+            <button type="button" id="btn-cp-mode-total" onclick="setPurchaseInputMode('total')" class="py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition">
+              Informar Valor Total
+            </button>
+            <button type="button" id="btn-cp-mode-installment" onclick="setPurchaseInputMode('installment')" class="py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+              Informar Valor da Parcela
+            </button>
+          </div>
+          <input type="hidden" id="cp-input-mode" value="total" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label id="cp-amount-label" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Valor Total da Compra (R$)</label>
+            <input id="cp-amount" type="number" step="0.01" min="0.01" required oninput="updatePurchasePreview()" placeholder="0,00" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Nº de Parcelas</label>
+            <select id="cp-installments" onchange="updatePurchasePreview()" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500">
+              <!-- 1x to 24x generated -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Live Allocation Preview -->
+        <div id="cp-preview-box" class="bg-slate-100 dark:bg-slate-950/90 border border-indigo-500/30 rounded-xl p-3 text-xs text-slate-700 dark:text-slate-300">
+          Preencha os valores para visualizar o parcelamento e a fatura inicial.
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modal-card-purchase')" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Lançar no Cartão</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: EDITAR PARCELAS FUTURAS DE UMA COMPRA NO CARTÃO              -->
+  <!-- ===================================================================== -->
+  <div id="modal-edit-installments" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl max-w-lg w-full p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900 dark:text-white">Gerenciar Parcelas Futuras</h3>
+          <p id="edit-inst-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Altere valores de parcelas individuais com recálculo automático</p>
+        </div>
+        <button onclick="closeModal('modal-edit-installments')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="edit-installments-form" onsubmit="saveEditedInstallments(event)" class="space-y-4 mt-4">
+        <input type="hidden" id="edit-inst-purchase-id" />
+        <div id="edit-inst-list" class="max-h-72 overflow-y-auto space-y-2 pr-1">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex items-center justify-between text-xs">
+          <span class="text-slate-600 dark:text-slate-400">Novo Total Recalculado:</span>
+          <span id="edit-inst-new-total" class="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">R$ 0,00</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modal-edit-installments')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Salvar & Recalcular</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: DETALHES DO DIA NO CALENDÁRIO (LANÇAMENTOS + NOTAS)          -->
+  <!-- ===================================================================== -->
+  <div id="modal-day-detail" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl max-w-xl w-full p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h3 id="day-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Detalhes do Dia</h3>
+          <p id="day-modal-balance-info" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Saldo acumulado previsto nesta data</p>
+        </div>
+        <button onclick="closeModal('modal-day-detail')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-5 mt-4">
+        <!-- Quick Add on this Date -->
+        <div class="flex items-center justify-between bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+          <span class="text-xs text-slate-700 dark:text-slate-300 font-medium">Deseja registrar um movimento nesta data?</span>
+          <button id="day-modal-add-btn" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar nesta data
+          </button>
+        </div>
+
+        <!-- Day Transactions List -->
+        <div>
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Lançamentos na Data</h4>
+          <div id="day-modal-tx-list" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Day Note / Comment -->
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-300 mb-1.5 flex items-center gap-1.5">
+            <i data-lucide="sticky-note" class="w-3.5 h-3.5"></i>
+            Nota / Comentário do Dia
+          </label>
+          <textarea id="day-modal-note" rows="3" placeholder="Adicione lembretes, observações de pagamento ou metas para esta data..." class="app-field w-full rounded-xl p-3 text-xs focus:outline-none focus:border-amber-500"></textarea>
+          <div class="flex justify-end mt-2">
+            <button onclick="saveDayNote()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition">
+              Salvar Nota do Dia
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: ATUALIZAR VALOR RÁPIDO                                       -->
+  <!-- ===================================================================== -->
+  <div id="modal-quick-value" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 class="text-base font-bold text-slate-900 dark:text-white mb-1">Atualizar Valor do Lançamento</h3>
+      <p id="qv-desc" class="text-xs text-slate-500 dark:text-slate-400 mb-4"></p>
+      <form onsubmit="saveQuickValue(event)" class="space-y-4">
+        <input type="hidden" id="qv-id" />
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Novo Valor (R$)</label>
+          <input id="qv-amount" type="number" step="0.01" min="0.01" required class="app-field w-full rounded-xl px-3.5 py-2.5 text-base font-mono focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-quick-value')" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Atualizar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+  <!-- ===================================================================== -->
+  <script>
+    /*************************************************************************
+     * 1. STATE, THEME & HYBRID STORAGE (LOCAL + SUPABASE / FIREBASE)
+     *************************************************************************/
+    const STORAGE_KEY = 'sd_value_production_state_v1';
+    const CLOUD_CFG_KEY = 'sd_value_cloud_cfg_v1';
+    const THEME_KEY = 'sd_value_theme_v1';
+
+    let state = {
+      categories: [],
+      transactions: [],
+      cards: [],
+      cardPurchases: [],
+      notes: {}, // { 'YYYY-MM-DD': 'texto da nota' }
+      paidInvoices: {} // { 'cardId_YYYY-MM': true }
+    };
+
+    let cloudConfig = {
+      activeProvider: 'local', // 'local' | 'supabase' | 'firebase'
+      supabase: { url: '', key: '' },
+      firebase: { apiKey: '', projectId: '', raw: '' }
+    };
+
+    // UI View State — inicia dinamicamente no mês e ano atuais para uso real imediato
+    const now = new Date();
+    let currentYear = now.getFullYear();
+    let currentMonth = now.getMonth();
+    let activeTab = 'dashboard';
+    let txFilter = 'all';
+    let selectedCardId = null;
+    let selectedCalendarDate = null;
+
+    // Chart.js Instances
+    let timelineChartInstance = null;
+    let categoryChartInstance = null;
+
+    // Categorias Padrão Essenciais para Lançamentos Reais
+    const DEFAULT_CATEGORIES = [
+      { id: 'cat_salario', name: 'Salário', type: 'income', color: '#10b981' },
+      { id: 'cat_outras_receitas', name: 'Outras Receitas', type: 'income', color: '#059669' },
+      { id: 'cat_presente_reembolso', name: 'Reembolso / Extras', type: 'income', color: '#14b8a6' },
+      { id: 'cat_alimentacao', name: 'Alimentação', type: 'expense', color: '#f59e0b' },
+      { id: 'cat_contas_servicos', name: 'Contas e Serviços', type: 'expense', color: '#6366f1' },
+      { id: 'cat_moradia', name: 'Moradia', type: 'expense', color: '#3b82f6' },
+      { id: 'cat_transporte', name: 'Transporte', type: 'expense', color: '#06b6d4' },
+      { id: 'cat_compras', name: 'Compras', type: 'expense', color: '#ec4899' },
+      { id: 'cat_saude', name: 'Saúde', type: 'expense', color: '#ef4444' },
+      { id: 'cat_lazer', name: 'Lazer', type: 'expense', color: '#a855f7' },
+      { id: 'cat_educacao', name: 'Educação', type: 'expense', color: '#8b5cf6' },
+      { id: 'cat_outros_gastos', name: 'Outros Gastos', type: 'expense', color: '#f43f5e' },
+      { id: 'cat_outros', name: 'Outros', type: 'both', color: '#64748b' }
+    ];
+
+    // Paleta Expandida de 12 Cores para Cartões de Crédito
+    const CARD_COLOR_PALETTE = [
+      { hex: '#8A05BE', name: 'Roxo Ultravioleta' },
+      { hex: '#FF7A00', name: 'Laranja Inter' },
+      { hex: '#18181B', name: 'Preto Carbono Black' },
+      { hex: '#059669', name: 'Verde Esmeralda' },
+      { hex: '#0284C7', name: 'Azul Royal' },
+      { hex: '#002D72', name: 'Azul Marinho Prime' },
+      { hex: '#DC2626', name: 'Vermelho Rubi' },
+      { hex: '#B45309', name: 'Dourado Gold' },
+      { hex: '#DB2777', name: 'Rosa Magenta' },
+      { hex: '#0891B2', name: 'Ciano Oceano' },
+      { hex: '#4F46E5', name: 'Índigo Noturno' },
+      { hex: '#475569', name: 'Grafite Titanium' }
+    ];
+
+    /*************************************************************************
+     * 2. THEME MANAGEMENT (DARK / LIGHT MODE)
+     *************************************************************************/
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+      if (savedTheme === 'light') {
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      renderAll();
+      showToast(isDark ? 'Modo escuro ativado' : 'Modo claro ativado', 'info');
+    }
+
+    function isDarkMode() {
+      return document.documentElement.classList.contains('dark');
+    }
+
+    /*************************************************************************
+     * 3. UTILITY FUNCTIONS
+     *************************************************************************/
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+    }
+
+    function msToIsoDateBR(ms) {
+      if (typeof ms === 'string' && /^\d{4}-\d{2}-\d{2}/.test(ms)) {
+        return ms.slice(0, 10);
+      }
+      const num = Number(ms);
+      if (!num || isNaN(num)) return `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-01`;
+      const brDate = new Date(num - 3 * 60 * 60 * 1000);
+      const y = brDate.getUTCFullYear();
+      const m = String(brDate.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(brDate.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function darkenHex(hex, factor = 0.45) {
+      if (!hex || !hex.startsWith('#')) return '#0f172a';
+      const clean = hex.replace('#', '');
+      const r = Math.max(0, Math.floor(parseInt(clean.substring(0, 2), 16) * factor));
+      const g = Math.max(0, Math.floor(parseInt(clean.substring(2, 4), 16) * factor));
+      const b = Math.max(0, Math.floor(parseInt(clean.substring(4, 6), 16) * factor));
+      return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+    }
+
+    function formatBRL(value) {
+      const num = Number(value) || 0;
+      return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function getMonthKey(year, monthIndex) {
+      return `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+    }
+
+    function addMonthsToKey(monthKey, offset) {
+      const [y, m] = monthKey.split('-').map(Number);
+      const d = new Date(y, (m - 1) + offset, 1);
+      return getMonthKey(d.getFullYear(), d.getMonth());
+    }
+
+    function formatMonthLabel(year, monthIndex) {
+      const d = new Date(year, monthIndex, 1);
+      return d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    }
+
+    function formatShortMonth(monthKey) {
+      const [y, m] = monthKey.split('-').map(Number);
+      const d = new Date(y, m - 1, 1);
+      return d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '');
+    }
+
+    function formatDateBR(isoDate) {
+      if (!isoDate) return '';
+      const [y, m, d] = isoDate.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function clampDay(year, monthIndex, day) {
+      const lastDay = new Date(year, monthIndex + 1, 0).getDate();
+      return Math.min(day, lastDay);
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-white dark:bg-slate-900 border-emerald-500 text-emerald-700 dark:text-emerald-200',
+        error: 'bg-white dark:bg-slate-900 border-rose-500 text-rose-700 dark:text-rose-200',
+        warning: 'bg-white dark:bg-slate-900 border-amber-500 text-amber-700 dark:text-amber-200',
+        info: 'bg-white dark:bg-slate-900 border-indigo-500 text-indigo-700 dark:text-indigo-200'
+      };
+      toast.className = `pointer-events-auto border ${colors[type] || colors.info} rounded-xl px-4 py-3 shadow-2xl text-xs font-medium flex items-center justify-between gap-3 transition-all duration-300`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    /*************************************************************************
+     * 4. PERSISTENCE & CLOUD SYNC ENGINE (CLEAN PRODUCTION START)
+     *************************************************************************/
+    function initCleanState() {
+      state = {
+        categories: DEFAULT_CATEGORIES.map(c => ({ ...c })),
+        transactions: [],
+        cards: [],
+        cardPurchases: [],
+        notes: {},
+        paidInvoices: {}
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            categories: parsed.categories?.length ? parsed.categories : DEFAULT_CATEGORIES.map(c => ({ ...c })),
+            transactions: parsed.transactions || [],
+            cards: parsed.cards || [],
+            cardPurchases: parsed.cardPurchases || [],
+            notes: parsed.notes || {},
+            paidInvoices: parsed.paidInvoices || {}
+          };
+        } else {
+          initCleanState();
+          saveState();
+        }
+
+        const rawCloud = localStorage.getItem(CLOUD_CFG_KEY);
+        if (rawCloud) {
+          cloudConfig = { ...cloudConfig, ...JSON.parse(rawCloud) };
+        }
+      } catch (err) {
+        console.error('Erro ao carregar dados:', err);
+        initCleanState();
+      }
+      updateCloudUIStatus();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (cloudConfig.activeProvider !== 'local') {
+          syncToCloudBackground();
+        }
+      } catch (err) {
+        console.error('Erro ao salvar estado:', err);
+        showToast('Erro ao salvar dados localmente.', 'error');
+      }
+    }
+
+    async function syncToCloudBackground() {
+      const dot = document.getElementById('sync-dot');
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+
+      try {
+        if (cloudConfig.activeProvider === 'supabase' && cloudConfig.supabase.url && cloudConfig.supabase.key) {
+          await fetch(`${cloudConfig.supabase.url}/rest/v1/sd_value_notes`, {
+            method: 'POST',
+            headers: {
+              'apikey': cloudConfig.supabase.key,
+              'Authorization': `Bearer ${cloudConfig.supabase.key}`,
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates'
+            },
+            body: JSON.stringify({
+              date_key: '__FULL_BACKUP_SNAPSHOT__',
+              content: JSON.stringify(state),
+              updated_at: new Date().toISOString()
+            })
+          });
+        } else if (cloudConfig.activeProvider === 'firebase' && cloudConfig.firebase.projectId && cloudConfig.firebase.apiKey) {
+          const url = `https://firestore.googleapis.com/v1/projects/${cloudConfig.firebase.projectId}/databases/(default)/documents/sd_value_backups/default_user?key=${cloudConfig.firebase.apiKey}`;
+          await fetch(url, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fields: {
+                payload: { stringValue: JSON.stringify(state) },
+                updatedAt: { stringValue: new Date().toISOString() }
+              }
+            })
+          });
+        }
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      } catch (e) {
+        console.warn('Sync remoto pendente (modo offline ativo):', e);
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      }
+    }
+
+    async function triggerManualSync() {
+      if (cloudConfig.activeProvider === 'local') {
+        saveState();
+        showToast('Dados salvos com segurança no armazenamento local!', 'success');
+        return;
+      }
+      showToast(`Sincronizando com ${cloudConfig.activeProvider.toUpperCase()}...`, 'info');
+      await syncToCloudBackground();
+      showToast('Sincronização concluída!', 'success');
+    }
+
+    // Conversor compatível com backups externos ('Backup Finanças Pessoais - *.json')
+    function transformExternalBackupToState(backupJson) {
+      const categoriesMap = {};
+      const categories = DEFAULT_CATEGORIES.map(c => ({ ...c }));
+      categories.forEach(c => { categoriesMap[c.name.toLowerCase()] = c.id; });
+
+      const extraColors = ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#f43f5e'];
+      let colorCursor = 0;
+
+      const ensureCategory = (catName, typeHint = 'expense') => {
+        if (!catName) return 'cat_outros';
+        const key = catName.trim().toLowerCase();
+        if (categoriesMap[key]) return categoriesMap[key];
+        const newId = uid('cat');
+        categories.push({
+          id: newId,
+          name: catName.trim(),
+          type: typeHint,
+          color: extraColors[colorCursor++ % extraColors.length]
+        });
+        categoriesMap[key] = newId;
+        return newId;
+      };
+
+      (backupJson.budgets || []).forEach(b => ensureCategory(b.category, 'expense'));
+
+      const cardIdLookup = {};
+      const cards = (backupJson.cards || []).map(rawCard => {
+        const mappedId = `card_${rawCard.id}`;
+        cardIdLookup[rawCard.id] = mappedId;
+        if (rawCard.name) cardIdLookup[rawCard.name.toUpperCase()] = mappedId;
+        return {
+          id: mappedId,
+          name: rawCard.name,
+          brand: rawCard.brand || 'Mastercard',
+          creditLimit: Number(rawCard.cardLimit || rawCard.creditLimit || 1000),
+          bestDay: Number(rawCard.closingDay || rawCard.bestDay || 1),
+          dueDay: Number(rawCard.dueDay || 10),
+          colorHex: rawCard.colorHex || '#8A05BE'
+        };
+      });
+
+      const transactions = [];
+      const cardPurchases = [];
+      const paidInvoices = {};
+      const notes = {};
+      const invoicePaymentTracker = {};
+
+      (backupJson.transactions || []).forEach(rawTx => {
+        const isoDate = msToIsoDateBR(rawTx.date);
+        const type = rawTx.type === 'INCOME' ? 'income' : 'expense';
+        const catId = ensureCategory(rawTx.category, type);
+        const title = (rawTx.title || 'Lançamento').trim();
+        const amount = Number(rawTx.amount) || 0;
+        const isPaid = Boolean(rawTx.isPaid);
+        const isCardExpense = type === 'expense' && (rawTx.paymentMethod === 'Cartão de Crédito' || rawTx.paymentMethod === 'Fatura de Cartão');
+
+        if (rawTx.note && rawTx.note.trim()) {
+          const noteLine = `• ${title} (${formatBRL(amount)}): ${rawTx.note.trim()}`;
+          notes[isoDate] = notes[isoDate] ? `${notes[isoDate]}\n${noteLine}` : noteLine;
+        }
+
+        if (isCardExpense) {
+          const targetCardId = cardIdLookup[rawTx.cardId] || (rawTx.cardName && cardIdLookup[rawTx.cardName.toUpperCase()]) || (cards[0] && cards[0].id);
+          const cardObj = cards.find(c => c.id === targetCardId);
+
+          if (cardObj) {
+            const invoiceMonth = computeInitialInvoiceMonth(isoDate, cardObj.bestDay);
+            const invKey = `${cardObj.id}_${invoiceMonth}`;
+            if (!invoicePaymentTracker[invKey]) {
+              invoicePaymentTracker[invKey] = { paidCount: 0, unpaidCount: 0 };
+            }
+            if (isPaid) invoicePaymentTracker[invKey].paidCount++;
+            else invoicePaymentTracker[invKey].unpaidCount++;
+
+            cardPurchases.push({
+              id: `cp_${rawTx.id}`,
+              cardId: cardObj.id,
+              description: title,
+              purchaseDate: isoDate,
+              totalAmount: amount,
+              installmentsCount: Number(rawTx.totalInstallments) || 1,
+              categoryId: catId,
+              isAdjustment: false,
+              installments: [
+                {
+                  number: Number(rawTx.installmentNumber) || 1,
+                  monthKey: invoiceMonth,
+                  amount: amount
+                }
+              ]
+            });
+            return;
+          }
+        }
+
+        transactions.push({
+          id: `tx_${rawTx.id}`,
+          type,
+          description: title,
+          amount,
+          date: isoDate,
+          categoryId: catId,
+          paymentMethod: rawTx.paymentMethod || 'PIX',
+          status: isPaid ? 'paid' : 'pending',
+          isRecurring: false
+        });
+      });
+
+      Object.entries(invoicePaymentTracker).forEach(([invKey, counts]) => {
+        if (counts.paidCount > 0 && counts.unpaidCount === 0) {
+          paidInvoices[invKey] = true;
+        }
+      });
+
+      return { categories, transactions, cards, cardPurchases, notes, paidInvoices };
+    }
+
+    /*************************************************************************
+     * 5. CORE FINANCIAL ENGINE (RECURRING, INVOICES, FORECAST & COVERAGE)
+     *************************************************************************/
+    function computeInitialInvoiceMonth(purchaseDateStr, bestDay) {
+      const [y, m, d] = purchaseDateStr.split('-').map(Number);
+      if (d >= bestDay) {
+        return addMonthsToKey(`${y}-${String(m).padStart(2, '0')}`, 1);
+      }
+      return `${y}-${String(m).padStart(2, '0')}`;
+    }
+
+    function getCardInvoiceItems(cardId, monthKey) {
+      const items = [];
+      state.cardPurchases.forEach(purchase => {
+        if (purchase.cardId !== cardId) return;
+        purchase.installments.forEach(inst => {
+          if (inst.monthKey === monthKey) {
+            items.push({
+              purchaseId: purchase.id,
+              description: purchase.description,
+              purchaseDate: purchase.purchaseDate,
+              categoryId: purchase.categoryId,
+              isAdjustment: !!purchase.isAdjustment,
+              installmentNumber: inst.number,
+              installmentsCount: purchase.installmentsCount,
+              amount: Number(inst.amount)
+            });
+          }
+        });
+      });
+      return items;
+    }
+
+    function getCardInvoiceTotal(cardId, monthKey) {
+      return getCardInvoiceItems(cardId, monthKey).reduce((acc, item) => acc + item.amount, 0);
+    }
+
+    function getCardUsedLimit(cardId) {
+      const currentMK = getMonthKey(now.getFullYear(), now.getMonth());
+      let used = 0;
+      state.cardPurchases.forEach(purchase => {
+        if (purchase.cardId !== cardId) return;
+        purchase.installments.forEach(inst => {
+          const isPaid = !!state.paidInvoices[`${cardId}_${inst.monthKey}`];
+          if (!isPaid && inst.monthKey >= currentMK) {
+            used += Number(inst.amount);
+          }
+        });
+      });
+      return used;
+    }
+
+    function getEffectiveMonthTransactions(monthKey) {
+      const [y, m] = monthKey.split('-').map(Number);
+      const monthIndex = m - 1;
+      const result = [];
+
+      // 1. Direct transactions
+      const directTxs = state.transactions.filter(tx => tx.date.startsWith(monthKey));
+      directTxs.forEach(tx => result.push({ ...tx, virtual: false }));
+
+      // 2. Recurring projections
+      state.transactions.forEach(tx => {
+        if (!tx.isRecurring) return;
+        const txMonthKey = tx.date.slice(0, 7);
+        if (txMonthKey < monthKey) {
+          const alreadyExists = directTxs.some(d => d.recurringParentId === tx.id || (d.description === tx.description && d.type === tx.type));
+          if (!alreadyExists) {
+            const origDay = Number(tx.date.split('-')[2]);
+            const day = clampDay(y, monthIndex, origDay);
+            const projectedDate = `${monthKey}-${String(day).padStart(2, '0')}`;
+            result.push({
+              ...tx,
+              id: `virt_${tx.id}_${monthKey}`,
+              recurringParentId: tx.id,
+              date: projectedDate,
+              status: 'pending',
+              virtual: true
+            });
+          }
+        }
+      });
+
+      // 3. Credit card invoices
+      state.cards.forEach(card => {
+        const invoiceTotal = getCardInvoiceTotal(card.id, monthKey);
+        const invoiceKey = `${card.id}_${monthKey}`;
+        const isPaid = !!state.paidInvoices[invoiceKey];
+        const existingPaidTx = directTxs.find(d => d.cardId === card.id && d.invoiceMonth === monthKey);
+
+        if (!existingPaidTx && invoiceTotal > 0) {
+          const dueDay = clampDay(y, monthIndex, card.dueDay);
+          const dueDate = `${monthKey}-${String(dueDay).padStart(2, '0')}`;
+          result.push({
+            id: `inv_${card.id}_${monthKey}`,
+            type: 'expense',
+            description: `Fatura Cartão ${card.name}`,
+            amount: invoiceTotal,
+            date: dueDate,
+            categoryId: 'cat_outros',
+            paymentMethod: 'Fatura de Cartão',
+            status: isPaid ? 'paid' : 'pending',
+            cardId: card.id,
+            invoiceMonth: monthKey,
+            isInvoiceVirtual: true
+          });
+        }
+      });
+
+      return result.sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    function calculateMonthForecast(monthKey) {
+      const txs = getEffectiveMonthTransactions(monthKey);
+
+      let totalIncome = 0;
+      let receivedIncome = 0;
+      let totalExpense = 0;
+      let paidExpense = 0;
+      let pendingExpense = 0;
+      let pendingCount = 0;
+
+      txs.forEach(t => {
+        const val = Number(t.amount) || 0;
+        if (t.type === 'income') {
+          totalIncome += val;
+          if (t.status === 'paid') receivedIncome += val;
+        } else {
+          totalExpense += val;
+          if (t.status === 'paid') {
+            paidExpense += val;
+          } else {
+            pendingExpense += val;
+            pendingCount++;
+          }
+        }
+      });
+
+      const currentBalance = receivedIncome - paidExpense;
+      const projectedBalanceAfterPaid = totalIncome - totalExpense;
+
+      const [y, m] = monthKey.split('-').map(Number);
+      const daysInMonth = new Date(y, m, 0).getDate();
+
+      let runningBalance = 0;
+      let firstNegativeDate = null;
+      let lastCoveredDate = null;
+      const hasAnyIncome = totalIncome > 0;
+      const dailyBalanceMap = {};
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${monthKey}-${String(d).padStart(2, '0')}`;
+        const dayEvents = txs.filter(t => t.date === dateStr);
+
+        dayEvents.forEach(ev => {
+          if (ev.type === 'income') runningBalance += Number(ev.amount);
+          else runningBalance -= Number(ev.amount);
+        });
+
+        const isCovered = runningBalance >= 0;
+        if (!isCovered && !firstNegativeDate && dayEvents.some(e => e.type === 'expense')) {
+          firstNegativeDate = dateStr;
+        }
+        if (isCovered && hasAnyIncome) {
+          lastCoveredDate = dateStr;
+        }
+
+        dailyBalanceMap[dateStr] = {
+          balance: runningBalance,
+          isCovered,
+          events: dayEvents
+        };
+      }
+
+      return {
+        txs,
+        totalIncome,
+        receivedIncome,
+        totalExpense,
+        paidExpense,
+        pendingExpense,
+        pendingCount,
+        currentBalance,
+        projectedBalanceAfterPaid,
+        firstNegativeDate,
+        lastCoveredDate,
+        dailyBalanceMap
+      };
+    }
+
+    /*************************************************************************
+     * 6. NAVIGATION & UI RENDERING
+     *************************************************************************/
+    function switchTab(tabId) {
+      activeTab = tabId;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabId}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isMatch = btn.dataset.tab === tabId;
+        btn.className = isMatch
+          ? 'nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition-all bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+          : 'nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all border border-transparent';
+      });
+
+      const titles = {
+        dashboard: ['Visão Geral Financeira', 'Acompanhe saldos, faturas, previsões de cobertura e fluxo de caixa'],
+        transactions: ['Lançamentos (Receitas & Despesas)', 'Controle entradas, saídas, boletos, PIX e recorrências'],
+        cards: ['Cartões de Crédito & Parcelamentos', 'Gerencie limites, faturas, parcelas futuras e reconciliação'],
+        calendar: ['Calendário & Previsão de Saldo', 'Visualize até que data suas receitas cobrem as despesas e adicione notas'],
+        categories: ['Categorias Personalizadas', 'Organize seus lançamentos com cores e categorias próprias'],
+        cloud: ['Cloud Sync & Hospedagem GitHub', 'Configure Supabase, Firebase e exporte backups JSON/CSV']
+      };
+      document.getElementById('page-title').textContent = titles[tabId][0];
+      document.getElementById('page-subtitle').textContent = titles[tabId][1];
+
+      const sidebar = document.getElementById('sidebar');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        toggleMobileSidebar();
+      }
+
+      renderAll();
+    }
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+
+    function changeMonth(delta) {
+      const d = new Date(currentYear, currentMonth + delta, 1);
+      currentYear = d.getFullYear();
+      currentMonth = d.getMonth();
+      renderAll();
+    }
+
+    function renderAll() {
+      const mk = getMonthKey(currentYear, currentMonth);
+      document.getElementById('current-month-label').textContent = formatMonthLabel(currentYear, currentMonth);
+
+      populateCategoryFilterDropdown();
+      renderDashboard(mk);
+      renderTransactions();
+      renderCardsSection();
+      renderCalendarSection(mk);
+      renderCategoriesSection();
+      lucide.createIcons();
+    }
+
+    /*************************************************************************
+     * 7. DASHBOARD RENDERING & CHARTS
+     *************************************************************************/
+    function renderDashboard(monthKey) {
+      const forecast = calculateMonthForecast(monthKey);
+
+      document.getElementById('kpi-income-total').textContent = formatBRL(forecast.totalIncome);
+      document.getElementById('kpi-income-sub').textContent = `Já recebido: ${formatBRL(forecast.receivedIncome)}`;
+
+      document.getElementById('kpi-expense-total').textContent = formatBRL(forecast.totalExpense);
+      document.getElementById('kpi-expense-sub').textContent = `Já pago: ${formatBRL(forecast.paidExpense)}`;
+
+      document.getElementById('kpi-open-expenses').textContent = formatBRL(forecast.pendingExpense);
+      document.getElementById('kpi-open-sub').textContent = `${forecast.pendingCount} conta(s) em aberto`;
+
+      const currBalEl = document.getElementById('kpi-current-balance');
+      currBalEl.textContent = formatBRL(forecast.currentBalance);
+      currBalEl.className = `text-2xl font-bold font-mono tracking-tight ${forecast.currentBalance >= 0 ? 'text-slate-900 dark:text-white' : 'text-rose-600 dark:text-rose-400'}`;
+
+      const diffImmediate = forecast.currentBalance - forecast.pendingExpense;
+      document.getElementById('kpi-current-vs-sub').textContent =
+        diffImmediate >= 0
+          ? `Cobre pendentes (+${formatBRL(diffImmediate)})`
+          : `Faltam ${formatBRL(Math.abs(diffImmediate))} p/ quitar`;
+
+      const projEl = document.getElementById('kpi-projected-balance');
+      projEl.textContent = formatBRL(forecast.projectedBalanceAfterPaid);
+      projEl.className = `text-2xl font-bold font-mono tracking-tight ${forecast.projectedBalanceAfterPaid >= 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`;
+
+      // Smart Cashflow Alert Banner
+      const banner = document.getElementById('dashboard-alert-banner');
+      if (forecast.firstNegativeDate) {
+        banner.className = 'rounded-2xl p-4 border border-rose-500/40 bg-rose-500/10 dark:bg-rose-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+        banner.innerHTML = `
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h4 class="text-sm font-bold text-rose-800 dark:text-rose-200">Alerta de Fluxo de Caixa: Saldo Negativo Previsto em ${formatDateBR(forecast.firstNegativeDate)}</h4>
+              <p class="text-xs text-rose-700 dark:text-rose-300/90 mt-0.5">De acordo com as datas de lançamento, suas receitas atuais não cobrem todas as despesas a partir de <strong>${formatDateBR(forecast.firstNegativeDate)}</strong>. Verifique o calendário para ajustar datas ou valores.</p>
+            </div>
+          </div>
+          <button onclick="switchTab('calendar')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shrink-0 transition">
+            Ver no Calendário
+          </button>
+        `;
+      } else if (forecast.txs.length === 0) {
+        banner.className = 'rounded-2xl p-4 border border-indigo-500/35 bg-indigo-500/10 dark:bg-indigo-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+        banner.innerHTML = `
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="sparkles" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h4 class="text-sm font-bold text-indigo-900 dark:text-indigo-200">Sistema Pronto para Seus Lançamentos Reais</h4>
+              <p class="text-xs text-indigo-700 dark:text-indigo-300/90 mt-0.5">Comece registrando suas receitas, despesas ou cadastrando seus cartões de crédito para acompanhar o fluxo de caixa e a previsão de saldo.</p>
+            </div>
+          </div>
+          <button onclick="openTransactionModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 transition">
+            + Primeiro Lançamento
+          </button>
+        `;
+      } else {
+        banner.className = 'rounded-2xl p-4 border border-emerald-500/35 bg-emerald-500/10 dark:bg-emerald-950/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+        banner.innerHTML = `
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h4 class="text-sm font-bold text-emerald-800 dark:text-emerald-200">Plano de Pagamento Saudável — 100% Coberto</h4>
+              <p class="text-xs text-emerald-700 dark:text-emerald-300/90 mt-0.5">Suas receitas cobrem integralmente todas as despesas programadas ao longo de todo o mês, encerrando com saldo positivo de <strong>${formatBRL(forecast.projectedBalanceAfterPaid)}</strong>.</p>
+            </div>
+          </div>
+          <button onclick="switchTab('calendar')" class="px-4 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-800 dark:text-emerald-200 border border-emerald-500/40 text-xs font-semibold shrink-0 transition">
+            Analisar Timeline
+          </button>
+        `;
+      }
+
+      // Payment Methods Breakdown
+      const methods = ['Boleto', 'Fatura de Cartão', 'PIX'];
+      const breakdownEl = document.getElementById('payment-method-breakdown');
+      breakdownEl.innerHTML = methods.map(m => {
+        const sum = forecast.txs
+          .filter(t => t.type === 'expense' && t.paymentMethod === m)
+          .reduce((acc, t) => acc + Number(t.amount), 0);
+        return `
+          <div class="bg-slate-100 dark:bg-slate-950/70 rounded-xl p-2 border border-slate-200 dark:border-slate-800/80">
+            <span class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase truncate">${m === 'Fatura de Cartão' ? 'Cartão' : m}</span>
+            <span class="block text-xs font-mono font-bold text-slate-800 dark:text-slate-200 mt-0.5">${formatBRL(sum)}</span>
+          </div>
+        `;
+      }).join('');
+
+      // Upcoming List
+      const upcomingEl = document.getElementById('dashboard-upcoming-list');
+      const sortedUpcoming = [...forecast.txs].slice(0, 6);
+      if (!sortedUpcoming.length) {
+        upcomingEl.innerHTML = `<p class="text-xs text-slate-500 py-6 text-center">Nenhum lançamento registrado para este mês.</p>`;
+      } else {
+        upcomingEl.innerHTML = sortedUpcoming.map(tx => {
+          const isIncome = tx.type === 'income';
+          const isPaid = tx.status === 'paid';
+          return `
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-100/80 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 transition">
+              <div class="flex items-center gap-3 min-w-0">
+                <button onclick="toggleTransactionStatus('${tx.id}')" class="w-6 h-6 rounded-lg flex items-center justify-center border transition ${isPaid ? 'bg-emerald-500/20 border-emerald-500 text-emerald-600 dark:text-emerald-400' : 'border-slate-400 dark:border-slate-600 text-transparent hover:border-slate-500'}" title="Alternar Pago/Pendente">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                </button>
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate ${isPaid ? 'line-through opacity-60' : ''}">${tx.description}</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">${formatDateBR(tx.date)} • ${tx.paymentMethod}</p>
+                </div>
+              </div>
+              <span class="font-mono text-xs font-bold shrink-0 ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                ${isIncome ? '+' : '-'} ${formatBRL(tx.amount)}
+              </span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Dashboard Credit Cards Snapshot
+      const dashCardsEl = document.getElementById('dashboard-cards-list');
+      if (!state.cards.length) {
+        dashCardsEl.innerHTML = `<p class="text-xs text-slate-500 py-6 text-center">Nenhum cartão cadastrado.</p>`;
+      } else {
+        dashCardsEl.innerHTML = state.cards.map(card => {
+          const invTotal = getCardInvoiceTotal(card.id, monthKey);
+          const usedLimit = getCardUsedLimit(card.id);
+          const pct = Math.min(100, Math.round((usedLimit / card.creditLimit) * 100));
+          const isPaid = !!state.paidInvoices[`${card.id}_${monthKey}`];
+          return `
+            <div class="p-3.5 rounded-xl bg-slate-100/80 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full shrink-0" style="background:${card.colorHex || '#8A05BE'}"></span>
+                  <div>
+                    <h4 class="text-xs font-bold text-slate-900 dark:text-white">${card.name} <span class="text-slate-500 dark:text-slate-400 font-normal">(${card.brand})</span></h4>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Vencimento dia ${card.dueDay} • Melhor compra dia ${card.bestDay}</p>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <span class="block font-mono text-sm font-bold text-indigo-600 dark:text-indigo-300">${formatBRL(invTotal)}</span>
+                  <span class="text-[10px] font-semibold ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${isPaid ? 'Fatura Paga' : 'Em Aberto'}</span>
+                </div>
+              </div>
+              <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" style="width: ${pct}%; background-color: ${card.colorHex || '#6366f1'}"></div>
+              </div>
+              <div class="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                <span>Limite Utilizado: ${formatBRL(usedLimit)}</span>
+                <span>Disponível: ${formatBRL(Math.max(0, card.creditLimit - usedLimit))}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderTimelineChart(monthKey);
+      renderCategoryChart(forecast.txs);
+    }
+
+    function renderTimelineChart(centerMonthKey) {
+      const ctx = document.getElementById('timelineChart');
+      if (!ctx) return;
+
+      const dark = isDarkMode();
+      const tickColor = dark ? '#94a3b8' : '#475569';
+      const gridColor = dark ? 'rgba(51, 65, 85, 0.35)' : 'rgba(148, 163, 184, 0.25)';
+
+      const offsets = [-2, -1, 0, 1, 2, 3];
+      const labels = [];
+      const incomeData = [];
+      const expenseData = [];
+
+      offsets.forEach(off => {
+        const mk = addMonthsToKey(centerMonthKey, off);
+        const f = calculateMonthForecast(mk);
+        labels.push(off === 0 ? `${formatShortMonth(mk)} (Atual)` : formatShortMonth(mk));
+        incomeData.push(Number(f.totalIncome.toFixed(2)));
+        expenseData.push(Number(f.totalExpense.toFixed(2)));
+      });
+
+      if (timelineChartInstance) timelineChartInstance.destroy();
+
+      timelineChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Receitas (R$)',
+              data: incomeData,
+              backgroundColor: 'rgba(16, 185, 129, 0.85)',
+              borderRadius: 6,
+              barPercentage: 0.65
+            },
+            {
+              label: 'Despesas (R$)',
+              data: expenseData,
+              backgroundColor: 'rgba(244, 63, 94, 0.85)',
+              borderRadius: 6,
+              barPercentage: 0.65
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: dark ? '#0f172a' : '#ffffff',
+              titleColor: dark ? '#f8fafc' : '#0f172a',
+              bodyColor: dark ? '#cbd5e1' : '#334155',
+              borderColor: dark ? '#334155' : '#cbd5e1',
+              borderWidth: 1,
+              callbacks: {
+                label: ctx => `${ctx.dataset.label}: ${formatBRL(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: tickColor, font: { size: 11 } }
+            },
+            y: {
+              grid: { color: gridColor },
+              ticks: {
+                color: tickColor,
+                font: { size: 11 },
+                callback: v => 'R$ ' + v.toLocaleString('pt-BR')
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderCategoryChart(txs) {
+      const ctx = document.getElementById('categoryChart');
+      if (!ctx) return;
+
+      const dark = isDarkMode();
+      const expenses = txs.filter(t => t.type === 'expense');
+      const grouped = {};
+      expenses.forEach(e => {
+        const cat = state.categories.find(c => c.id === e.categoryId) || { name: 'Outros', color: '#64748b' };
+        if (!grouped[cat.name]) grouped[cat.name] = { total: 0, color: cat.color };
+        grouped[cat.name].total += Number(e.amount);
+      });
+
+      const labels = Object.keys(grouped);
+      const values = labels.map(l => grouped[l].total);
+      const colors = labels.map(l => grouped[l].color);
+
+      if (categoryChartInstance) categoryChartInstance.destroy();
+
+      categoryChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: labels.length ? labels : ['Sem despesas'],
+          datasets: [{
+            data: values.length ? values : [1],
+            backgroundColor: colors.length ? colors : [dark ? '#1e293b' : '#e2e8f0'],
+            borderWidth: 0,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '68%',
+          plugins: {
+            legend: {
+              position: 'right',
+              labels: { color: dark ? '#cbd5e1' : '#334155', boxWidth: 10, font: { size: 11 } }
+            },
+            tooltip: {
+              callbacks: {
+                label: ctx => values.length ? ` ${ctx.label}: ${formatBRL(ctx.raw)}` : ' Sem despesas no mês'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    /*************************************************************************
+     * 8. TRANSACTIONS TAB, FILTERED TOTALS BAR & CRUD ACTIONS
+     *************************************************************************/
+    function populateCategoryFilterDropdown() {
+      const sel = document.getElementById('tx-category-filter');
+      if (!sel) return;
+      const prev = sel.value || 'all';
+      sel.innerHTML = `<option value="all">Todas Categorias</option>` +
+        state.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+    }
+
+    function setTxFilter(filter) {
+      txFilter = filter;
+      document.querySelectorAll('.tx-filter-btn').forEach(btn => {
+        const active = btn.dataset.txfilter === filter;
+        btn.className = active
+          ? 'tx-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 transition'
+          : 'tx-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-200/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700/70 hover:bg-slate-300/70 dark:hover:bg-slate-800 transition';
+      });
+      renderTransactions();
+    }
+
+    function renderTransactions() {
+      const mk = getMonthKey(currentYear, currentMonth);
+      let txs = getEffectiveMonthTransactions(mk);
+
+      const categoryFilter = document.getElementById('tx-category-filter')?.value || 'all';
+      const paymentFilter = document.getElementById('tx-payment-filter')?.value || 'all';
+      const search = (document.getElementById('tx-search')?.value || '').toLowerCase().trim();
+
+      txs = txs.filter(t => {
+        if (txFilter === 'income' && t.type !== 'income') return false;
+        if (txFilter === 'expense' && t.type !== 'expense') return false;
+        if (txFilter === 'pending' && t.status !== 'pending') return false;
+        if (txFilter === 'paid' && t.status !== 'paid') return false;
+        if (categoryFilter !== 'all' && t.categoryId !== categoryFilter) return false;
+        if (paymentFilter !== 'all' && t.paymentMethod !== paymentFilter) return false;
+        if (search && !t.description.toLowerCase().includes(search)) return false;
+        return true;
+      });
+
+      // Calculate Dynamic Filtered Totals
+      let filteredIncomeSum = 0;
+      let filteredExpenseSum = 0;
+      txs.forEach(t => {
+        if (t.type === 'income') filteredIncomeSum += Number(t.amount) || 0;
+        else filteredExpenseSum += Number(t.amount) || 0;
+      });
+      const filteredNet = filteredIncomeSum - filteredExpenseSum;
+
+      const summaryBar = document.getElementById('filtered-summary-bar');
+      if (summaryBar) {
+        summaryBar.innerHTML = `
+          <div class="bg-slate-100/80 dark:bg-slate-950/70 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Itens Filtrados</span>
+            <span class="block text-sm font-bold font-mono text-slate-900 dark:text-white mt-0.5">${txs.length} lançamento(s)</span>
+          </div>
+          <div class="bg-slate-100/80 dark:bg-slate-950/70 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Receitas Filtradas</span>
+            <span class="block text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">+ ${formatBRL(filteredIncomeSum)}</span>
+          </div>
+          <div class="bg-slate-100/80 dark:bg-slate-950/70 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Despesas Filtradas</span>
+            <span class="block text-sm font-bold font-mono text-rose-600 dark:text-rose-400 mt-0.5">- ${formatBRL(filteredExpenseSum)}</span>
+          </div>
+          <div class="bg-slate-100/80 dark:bg-slate-950/70 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">Total Líquido Filtrado</span>
+            <span class="block text-sm font-bold font-mono mt-0.5 ${filteredNet >= 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}">${formatBRL(filteredNet)}</span>
+          </div>
+        `;
+      }
+
+      const tbody = document.getElementById('transactions-tbody');
+      if (!txs.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-xs text-slate-500">Nenhum lançamento encontrado para os filtros aplicados.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = txs.map(tx => {
+        const cat = state.categories.find(c => c.id === tx.categoryId) || { name: 'Outros', color: '#64748b' };
+        const isPaid = tx.status === 'paid';
+        const isIncome = tx.type === 'income';
+        return `
+          <tr class="hover:bg-slate-100/70 dark:hover:bg-slate-900/50 transition">
+            <td class="py-3.5 px-4">
+              <button onclick="toggleTransactionStatus('${tx.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 w-fit transition ${isPaid ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'}">
+                <span class="w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+                ${isPaid ? (isIncome ? 'Recebido' : 'Pago') : 'Em Aberto'}
+              </button>
+            </td>
+            <td class="py-3.5 px-4 text-xs font-mono text-slate-600 dark:text-slate-300">${formatDateBR(tx.date)}</td>
+            <td class="py-3.5 px-4">
+              <div class="font-medium text-slate-900 dark:text-slate-100 text-xs sm:text-sm">${tx.description}</div>
+              ${tx.isRecurring ? '<span class="text-[10px] text-indigo-600 dark:text-indigo-400 font-medium">↻ Recorrente mensal</span>' : ''}
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-200/70 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200">
+                <span class="w-2 h-2 rounded-full" style="background:${cat.color}"></span>
+                ${cat.name}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">${tx.paymentMethod}</td>
+            <td class="py-3.5 px-4 text-right font-mono text-xs sm:text-sm font-bold ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+              ${isIncome ? '+' : '-'} ${formatBRL(tx.amount)}
+            </td>
+            <td class="py-3.5 px-4 text-right">
+              <div class="inline-flex items-center justify-end gap-1">
+                ${!tx.isInvoiceVirtual ? `
+                  <button onclick="openQuickValueModal('${tx.id}')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition" title="Atualizar Valor">
+                    <i data-lucide="dollar-sign" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="openTransactionModal('${tx.id}')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition" title="Editar">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="deleteTransaction('${tx.id}')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition" title="Excluir">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                ` : `
+                  <button onclick="payCardInvoice('${tx.cardId}', '${tx.invoiceMonth}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold transition">
+                    ${isPaid ? 'Fatura Paga' : 'Pagar Fatura'}
+                  </button>
+                `}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function openTransactionModal(txId = null, presetDate = null) {
+      populateCategorySelects();
+      const form = document.getElementById('transaction-form');
+      form.reset();
+      document.getElementById('tx-id').value = '';
+
+      if (txId) {
+        const mk = getMonthKey(currentYear, currentMonth);
+        const eff = getEffectiveMonthTransactions(mk).find(t => t.id === txId);
+        const realTx = state.transactions.find(t => t.id === txId) || eff;
+
+        if (realTx) {
+          document.getElementById('tx-modal-title').textContent = 'Editar Lançamento';
+          document.getElementById('tx-id').value = realTx.virtual ? '' : realTx.id;
+          setTxFormType(realTx.type);
+          document.getElementById('tx-desc').value = realTx.description;
+          document.getElementById('tx-amount').value = realTx.amount;
+          document.getElementById('tx-date').value = realTx.date;
+          document.getElementById('tx-category').value = realTx.categoryId || 'cat_outros';
+          document.getElementById('tx-payment').value = realTx.paymentMethod || 'PIX';
+          document.getElementById('tx-status').value = realTx.status || 'pending';
+          document.getElementById('tx-recurring').checked = !!realTx.isRecurring && !realTx.virtual;
+          if (realTx.virtual) {
+            form.dataset.recurringParentId = realTx.recurringParentId;
+          } else {
+            delete form.dataset.recurringParentId;
+          }
+        }
+      } else {
+        document.getElementById('tx-modal-title').textContent = 'Novo Lançamento';
+        setTxFormType('expense');
+        const defaultDate = presetDate || `${getMonthKey(currentYear, currentMonth)}-${String(Math.min(now.getDate(), 28)).padStart(2, '0')}`;
+        document.getElementById('tx-date').value = defaultDate;
+        delete form.dataset.recurringParentId;
+      }
+
+      openModal('modal-transaction');
+    }
+
+    function setTxFormType(type) {
+      document.getElementById('tx-type').value = type;
+      const btnExp = document.getElementById('btn-type-expense');
+      const btnInc = document.getElementById('btn-type-income');
+      if (type === 'expense') {
+        btnExp.className = 'py-2 rounded-lg text-xs font-bold transition bg-rose-600 text-white';
+        btnInc.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+      } else {
+        btnInc.className = 'py-2 rounded-lg text-xs font-bold transition bg-emerald-600 text-white';
+        btnExp.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+      }
+    }
+
+    function saveTransaction(e) {
+      e.preventDefault();
+      const form = document.getElementById('transaction-form');
+      const id = document.getElementById('tx-id').value;
+      const payload = {
+        id: id || uid('tx'),
+        type: document.getElementById('tx-type').value,
+        description: document.getElementById('tx-desc').value.trim(),
+        amount: parseFloat(document.getElementById('tx-amount').value),
+        date: document.getElementById('tx-date').value,
+        categoryId: document.getElementById('tx-category').value,
+        paymentMethod: document.getElementById('tx-payment').value,
+        status: document.getElementById('tx-status').value,
+        isRecurring: document.getElementById('tx-recurring').checked
+      };
+
+      if (form.dataset.recurringParentId) {
+        payload.recurringParentId = form.dataset.recurringParentId;
+      }
+
+      if (id) {
+        const idx = state.transactions.findIndex(t => t.id === id);
+        if (idx !== -1) state.transactions[idx] = { ...state.transactions[idx], ...payload };
+      } else {
+        state.transactions.push(payload);
+      }
+
+      saveState();
+      closeModal('modal-transaction');
+      renderAll();
+      if (selectedCalendarDate) openDayDetailModal(selectedCalendarDate);
+      showToast('Lançamento salvo com sucesso!', 'success');
+    }
+
+    function toggleTransactionStatus(txId) {
+      const mk = getMonthKey(currentYear, currentMonth);
+      const eff = getEffectiveMonthTransactions(mk).find(t => t.id === txId);
+      if (!eff) return;
+
+      if (eff.isInvoiceVirtual) {
+        payCardInvoice(eff.cardId, eff.invoiceMonth);
+        return;
+      }
+
+      if (eff.virtual) {
+        state.transactions.push({
+          id: uid('tx'),
+          recurringParentId: eff.recurringParentId,
+          type: eff.type,
+          description: eff.description,
+          amount: eff.amount,
+          date: eff.date,
+          categoryId: eff.categoryId,
+          paymentMethod: eff.paymentMethod,
+          status: eff.status === 'paid' ? 'pending' : 'paid',
+          isRecurring: false
+        });
+      } else {
+        const real = state.transactions.find(t => t.id === txId);
+        if (real) {
+          real.status = real.status === 'paid' ? 'pending' : 'paid';
+        }
+      }
+
+      saveState();
+      renderAll();
+      if (selectedCalendarDate) openDayDetailModal(selectedCalendarDate);
+      showToast('Status atualizado!', 'success');
+    }
+
+    function deleteTransaction(txId) {
+      const mk = getMonthKey(currentYear, currentMonth);
+      const eff = getEffectiveMonthTransactions(mk).find(t => t.id === txId);
+      if (eff && eff.virtual) {
+        const parent = state.transactions.find(t => t.id === eff.recurringParentId);
+        if (parent) parent.isRecurring = false;
+      } else {
+        state.transactions = state.transactions.filter(t => t.id !== txId);
+      }
+      saveState();
+      renderAll();
+      if (selectedCalendarDate) openDayDetailModal(selectedCalendarDate);
+      showToast('Lançamento excluído.', 'info');
+    }
+
+    function openQuickValueModal(txId) {
+      const mk = getMonthKey(currentYear, currentMonth);
+      const eff = getEffectiveMonthTransactions(mk).find(t => t.id === txId);
+      if (!eff) return;
+      document.getElementById('qv-id').value = txId;
+      document.getElementById('qv-desc').textContent = `${eff.description} (${formatDateBR(eff.date)})`;
+      document.getElementById('qv-amount').value = eff.amount;
+      openModal('modal-quick-value');
+    }
+
+    function saveQuickValue(e) {
+      e.preventDefault();
+      const txId = document.getElementById('qv-id').value;
+      const newVal = parseFloat(document.getElementById('qv-amount').value);
+      const mk = getMonthKey(currentYear, currentMonth);
+      const eff = getEffectiveMonthTransactions(mk).find(t => t.id === txId);
+
+      if (eff) {
+        if (eff.virtual) {
+          state.transactions.push({
+            id: uid('tx'),
+            recurringParentId: eff.recurringParentId,
+            type: eff.type,
+            description: eff.description,
+            amount: newVal,
+            date: eff.date,
+            categoryId: eff.categoryId,
+            paymentMethod: eff.paymentMethod,
+            status: eff.status,
+            isRecurring: false
+          });
+        } else {
+          const real = state.transactions.find(t => t.id === txId);
+          if (real) real.amount = newVal;
+        }
+      }
+
+      saveState();
+      closeModal('modal-quick-value');
+      renderAll();
+      if (selectedCalendarDate) openDayDetailModal(selectedCalendarDate);
+      showToast('Valor atualizado com sucesso!', 'success');
+    }
+
+    /*************************************************************************
+     * 9. CREDIT CARDS, EXPANDED COLORS, INSTALLMENTS & INVOICE RECONCILIATION
+     *************************************************************************/
+    function renderCardColorSwatches(selectedHex) {
+      const container = document.getElementById('card-color-swatches');
+      if (!container) return;
+      container.innerHTML = CARD_COLOR_PALETTE.map(c => {
+        const active = c.hex.toUpperCase() === (selectedHex || '').toUpperCase();
+        return `
+          <button type="button" onclick="selectCardColorHex('${c.hex}', '${c.name}')" title="${c.name}" style="background-color:${c.hex}" class="h-8 rounded-xl border-2 transition-transform active:scale-95 ${active ? 'border-emerald-400 scale-105 ring-2 ring-emerald-400/40' : 'border-black/20 dark:border-white/15 hover:scale-105'}"></button>
+        `;
+      }).join('');
+    }
+
+    function selectCardColorHex(hex, labelName = 'Personalizada') {
+      const cleanHex = hex.toUpperCase();
+      document.getElementById('card-color-hex').value = cleanHex;
+      document.getElementById('card-color-hex-text').textContent = cleanHex;
+      const preset = CARD_COLOR_PALETTE.find(p => p.hex.toUpperCase() === cleanHex);
+      document.getElementById('card-color-name-label').textContent = preset ? preset.name : labelName;
+      renderCardColorSwatches(cleanHex);
+    }
+
+    function renderCardsSection() {
+      const grid = document.getElementById('credit-cards-grid');
+      const panel = document.getElementById('card-invoice-panel');
+      const mk = getMonthKey(currentYear, currentMonth);
+
+      if (!state.cards.length) {
+        grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">Nenhum cartão cadastrado. Clique em "Novo Cartão" para cadastrar o seu primeiro cartão.</div>`;
+        panel.innerHTML = '';
+        return;
+      }
+
+      if (!selectedCardId || !state.cards.some(c => c.id === selectedCardId)) {
+        selectedCardId = state.cards[0].id;
+      }
+
+      grid.innerHTML = state.cards.map(card => {
+        const isSelected = card.id === selectedCardId;
+        const used = getCardUsedLimit(card.id);
+        const available = Math.max(0, card.creditLimit - used);
+        const pct = Math.min(100, Math.round((used / card.creditLimit) * 100));
+        const monthInv = getCardInvoiceTotal(card.id, mk);
+        const isPaid = !!state.paidInvoices[`${card.id}_${mk}`];
+        const hex = card.colorHex || '#8A05BE';
+        const cardStyle = `style="background: linear-gradient(135deg, ${hex} 0%, ${darkenHex(hex, 0.45)} 68%, #090d16 100%);"`;
+
+        return `
+          <div onclick="selectCard('${card.id}')" ${cardStyle} class="cursor-pointer rounded-2xl p-5 border ${isSelected ? 'border-emerald-400 ring-2 ring-emerald-400/40' : 'border-white/15 hover:border-white/30'} shadow-xl transition-all flex flex-col justify-between min-h-[195px]">
+            <div class="flex items-start justify-between">
+              <div>
+                <span class="text-[11px] uppercase tracking-widest text-white/75 font-semibold">${card.brand}</span>
+                <h4 class="text-base font-bold text-white mt-0.5">${card.name}</h4>
+              </div>
+              <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+                <button onclick="openCardModal('${card.id}')" class="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white" title="Editar Cartão">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="deleteCard('${card.id}')" class="p-1.5 rounded-lg bg-white/15 hover:bg-rose-500/50 text-white" title="Excluir Cartão">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="my-4">
+              <div class="flex items-baseline justify-between">
+                <span class="text-xs text-white/80">Fatura (${formatShortMonth(mk)}):</span>
+                <span class="font-mono text-lg font-bold text-white">${formatBRL(monthInv)}</span>
+              </div>
+              <div class="flex justify-between text-[11px] text-white/75 mt-1">
+                <span>Melhor dia: <strong>${card.bestDay}</strong></span>
+                <span>Vencimento: <strong>Dia ${card.dueDay}</strong></span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isPaid ? 'bg-emerald-500/35 text-emerald-100' : 'bg-amber-500/35 text-amber-100'}">
+                  ${isPaid ? 'PAGA' : 'ABERTA'}
+                </span>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="w-full h-1.5 bg-black/40 rounded-full overflow-hidden">
+                <div class="h-full bg-white rounded-full" style="width:${pct}%"></div>
+              </div>
+              <div class="flex justify-between text-[11px] text-white/85 font-mono">
+                <span>Disp: ${formatBRL(available)}</span>
+                <span>Lim: ${formatBRL(card.creditLimit)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Render Selected Card Invoice Details
+      const card = state.cards.find(c => c.id === selectedCardId);
+      const invoiceItems = getCardInvoiceItems(card.id, mk);
+      const calculatedTotal = invoiceItems.reduce((acc, i) => acc + i.amount, 0);
+      const isInvoicePaid = !!state.paidInvoices[`${card.id}_${mk}`];
+
+      panel.innerHTML = `
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <span class="w-3.5 h-3.5 rounded-full" style="background:${card.colorHex || '#8A05BE'}"></span>
+              <h4 class="text-base font-bold text-slate-900 dark:text-white">Fatura Detalhada — ${card.name}</h4>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${isInvoicePaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
+                ${isInvoicePaid ? 'Fatura Paga' : 'Fatura em Aberto'}
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Competência: <strong class="text-slate-800 dark:text-slate-200 capitalize">${formatMonthLabel(currentYear, currentMonth)}</strong> • Vencimento dia ${card.dueDay}</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <!-- Reconcile / Update Actual Invoice Total -->
+            <div class="flex items-center gap-2 bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl p-1.5">
+              <input id="reconcile-invoice-input" type="number" step="0.01" placeholder="Valor real fatura (R$)" class="w-40 bg-transparent px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-white focus:outline-none" />
+              <button onclick="reconcileCardInvoice('${card.id}', '${mk}')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-semibold transition" title="Se o valor real for maior que a soma lançada, adiciona a diferença como 'Outros valores não lançados'">
+                Atualizar Total
+              </button>
+            </div>
+
+            <button onclick="payCardInvoice('${card.id}', '${mk}')" class="px-4 py-2.5 rounded-xl ${isInvoicePaid ? 'bg-slate-200 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30' : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20'} text-xs font-bold flex items-center gap-2 transition">
+              <i data-lucide="check-circle" class="w-4 h-4"></i>
+              ${isInvoicePaid ? 'Fatura Quitada' : `Pagar Fatura (${formatBRL(calculatedTotal)})`}
+            </button>
+          </div>
+        </div>
+
+        <!-- Invoice Items Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <th class="py-3 px-3">Data Compra</th>
+                <th class="py-3 px-3">Descrição</th>
+                <th class="py-3 px-3">Parcela</th>
+                <th class="py-3 px-3 text-right">Valor na Fatura</th>
+                <th class="py-3 px-3 text-right">Gerenciar</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200/80 dark:divide-slate-800/60 text-xs">
+              ${invoiceItems.length ? invoiceItems.map(item => `
+                <tr class="hover:bg-slate-100/70 dark:hover:bg-slate-900/50">
+                  <td class="py-3 px-3 font-mono text-slate-500 dark:text-slate-400">${formatDateBR(item.purchaseDate)}</td>
+                  <td class="py-3 px-3 font-medium text-slate-900 dark:text-slate-100">
+                    ${item.description}
+                    ${item.isAdjustment ? '<span class="ml-1.5 px-2 py-0.5 rounded-sm bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px]">Ajuste Fatura</span>' : ''}
+                  </td>
+                  <td class="py-3 px-3">
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono">
+                      ${item.installmentNumber}/${item.installmentsCount}
+                    </span>
+                  </td>
+                  <td class="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100">${formatBRL(item.amount)}</td>
+                  <td class="py-3 px-3 text-right space-x-1">
+                    ${item.installmentsCount > 1 ? `
+                      <button onclick="openEditInstallmentsModal('${item.purchaseId}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold transition">
+                        Editar Parcelas
+                      </button>
+                    ` : ''}
+                    <button onclick="deleteCardPurchase('${item.purchaseId}')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition" title="Remover Compra">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </td>
+                </tr>
+              `).join('') : `
+                <tr><td colspan="5" class="py-8 text-center text-slate-500">Nenhuma compra lançada nesta fatura.</td></tr>
+              `}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function selectCard(cardId) {
+      selectedCardId = cardId;
+      renderCardsSection();
+      lucide.createIcons();
+    }
+
+    function openCardModal(cardId = null) {
+      const form = document.getElementById('card-form');
+      form.reset();
+      document.getElementById('card-id').value = '';
+
+      if (cardId) {
+        const c = state.cards.find(x => x.id === cardId);
+        if (c) {
+          document.getElementById('card-modal-title').textContent = 'Editar Cartão';
+          document.getElementById('card-id').value = c.id;
+          document.getElementById('card-name').value = c.name;
+          document.getElementById('card-brand').value = c.brand;
+          document.getElementById('card-limit').value = c.creditLimit;
+          document.getElementById('card-best-day').value = c.bestDay;
+          document.getElementById('card-due-day').value = c.dueDay;
+          selectCardColorHex(c.colorHex || '#8A05BE');
+        }
+      } else {
+        document.getElementById('card-modal-title').textContent = 'Novo Cartão de Crédito';
+        selectCardColorHex('#8A05BE', 'Roxo Ultravioleta');
+      }
+      openModal('modal-card');
+    }
+
+    function saveCard(e) {
+      e.preventDefault();
+      const id = document.getElementById('card-id').value;
+      const chosenHex = document.getElementById('card-color-hex').value || '#8A05BE';
+      const payload = {
+        id: id || uid('card'),
+        name: document.getElementById('card-name').value.trim(),
+        brand: document.getElementById('card-brand').value,
+        creditLimit: parseFloat(document.getElementById('card-limit').value),
+        bestDay: parseInt(document.getElementById('card-best-day').value, 10),
+        dueDay: parseInt(document.getElementById('card-due-day').value, 10),
+        colorHex: chosenHex
+      };
+
+      if (id) {
+        const idx = state.cards.findIndex(c => c.id === id);
+        if (idx !== -1) state.cards[idx] = payload;
+      } else {
+        state.cards.push(payload);
+        selectedCardId = payload.id;
+      }
+
+      saveState();
+      closeModal('modal-card');
+      renderAll();
+      showToast('Cartão salvo com sucesso!', 'success');
+    }
+
+    function deleteCard(cardId) {
+      state.cards = state.cards.filter(c => c.id !== cardId);
+      state.cardPurchases = state.cardPurchases.filter(p => p.cardId !== cardId);
+      saveState();
+      renderAll();
+      showToast('Cartão removido.', 'info');
+    }
+
+    // Credit Card Purchase Modal
+    function openCardPurchaseModal() {
+      if (!state.cards.length) {
+        showToast('Cadastre primeiro um cartão de crédito!', 'warning');
+        openCardModal();
+        return;
+      }
+
+      populateCategorySelects();
+      const cardSel = document.getElementById('cp-card-id');
+      cardSel.innerHTML = state.cards.map(c => `<option value="${c.id}">${c.name} (${c.brand})</option>`).join('');
+      if (selectedCardId) cardSel.value = selectedCardId;
+
+      const instSel = document.getElementById('cp-installments');
+      instSel.innerHTML = Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}">${i + 1}x ${i === 0 ? '(À vista)' : 'parcelas'}</option>`).join('');
+
+      document.getElementById('card-purchase-form').reset();
+      if (selectedCardId) cardSel.value = selectedCardId;
+      document.getElementById('cp-date').value = `${getMonthKey(currentYear, currentMonth)}-${String(Math.min(now.getDate(), 28)).padStart(2, '0')}`;
+      setPurchaseInputMode('total');
+      updatePurchasePreview();
+      openModal('modal-card-purchase');
+    }
+
+    function setPurchaseInputMode(mode) {
+      document.getElementById('cp-input-mode').value = mode;
+      const btnTot = document.getElementById('btn-cp-mode-total');
+      const btnInst = document.getElementById('btn-cp-mode-installment');
+      const label = document.getElementById('cp-amount-label');
+
+      if (mode === 'total') {
+        btnTot.className = 'py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition';
+        btnInst.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+        label.textContent = 'Valor Total da Compra (R$)';
+      } else {
+        btnInst.className = 'py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition';
+        btnTot.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+        label.textContent = 'Valor de Cada Parcela (R$)';
+      }
+      updatePurchasePreview();
+    }
+
+    function updatePurchasePreview() {
+      const cardId = document.getElementById('cp-card-id').value;
+      const card = state.cards.find(c => c.id === cardId);
+      const dateStr = document.getElementById('cp-date').value;
+      const mode = document.getElementById('cp-input-mode').value;
+      const rawAmount = parseFloat(document.getElementById('cp-amount').value) || 0;
+      const count = parseInt(document.getElementById('cp-installments').value, 10) || 1;
+      const previewBox = document.getElementById('cp-preview-box');
+
+      if (!card || !dateStr || rawAmount <= 0) {
+        previewBox.innerHTML = 'Preencha o valor e a data para simular o lançamento na fatura.';
+        return;
+      }
+
+      const total = mode === 'total' ? rawAmount : rawAmount * count;
+      const perInstallment = mode === 'total' ? rawAmount / count : rawAmount;
+      const startMonth = computeInitialInvoiceMonth(dateStr, card.bestDay);
+
+      previewBox.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span>Total: <strong class="text-slate-900 dark:text-white font-mono">${formatBRL(total)}</strong> (${count}x de <strong class="text-indigo-600 dark:text-indigo-300 font-mono">${formatBRL(perInstallment)}</strong>)</span>
+          <span>1ª Fatura: <strong class="text-emerald-600 dark:text-emerald-400 uppercase">${formatShortMonth(startMonth)}</strong></span>
+        </div>
+      `;
+    }
+
+    function saveCardPurchase(e) {
+      e.preventDefault();
+      const cardId = document.getElementById('cp-card-id').value;
+      const card = state.cards.find(c => c.id === cardId);
+      const desc = document.getElementById('cp-desc').value.trim();
+      const purchaseDate = document.getElementById('cp-date').value;
+      const categoryId = document.getElementById('cp-category').value;
+      const mode = document.getElementById('cp-input-mode').value;
+      const rawAmount = parseFloat(document.getElementById('cp-amount').value);
+      const count = parseInt(document.getElementById('cp-installments').value, 10);
+
+      const totalAmount = mode === 'total' ? rawAmount : Number((rawAmount * count).toFixed(2));
+      const baseInstallment = Number((totalAmount / count).toFixed(2));
+      const startMonth = computeInitialInvoiceMonth(purchaseDate, card.bestDay);
+
+      const installments = [];
+      let accumulated = 0;
+      for (let i = 0; i < count; i++) {
+        let instAmount = baseInstallment;
+        if (i === count - 1) {
+          instAmount = Number((totalAmount - accumulated).toFixed(2));
+        }
+        accumulated += instAmount;
+        installments.push({
+          number: i + 1,
+          monthKey: addMonthsToKey(startMonth, i),
+          amount: instAmount
+        });
+      }
+
+      state.cardPurchases.push({
+        id: uid('cp'),
+        cardId,
+        description: desc,
+        purchaseDate,
+        totalAmount,
+        installmentsCount: count,
+        categoryId,
+        isAdjustment: false,
+        installments
+      });
+
+      selectedCardId = cardId;
+      saveState();
+      closeModal('modal-card-purchase');
+      renderAll();
+      showToast('Compra parcelada lançada no cartão!', 'success');
+    }
+
+    function deleteCardPurchase(purchaseId) {
+      state.cardPurchases = state.cardPurchases.filter(p => p.id !== purchaseId);
+      saveState();
+      renderAll();
+      showToast('Compra removida da fatura.', 'info');
+    }
+
+    function openEditInstallmentsModal(purchaseId) {
+      const purchase = state.cardPurchases.find(p => p.id === purchaseId);
+      if (!purchase) return;
+
+      document.getElementById('edit-inst-purchase-id').value = purchaseId;
+      document.getElementById('edit-inst-subtitle').textContent = `${purchase.description} (${purchase.installmentsCount}x)`;
+
+      const listEl = document.getElementById('edit-inst-list');
+      listEl.innerHTML = purchase.installments.map((inst, idx) => `
+        <div class="flex items-center justify-between bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5">
+          <div>
+            <span class="text-xs font-bold text-indigo-700 dark:text-indigo-300">Parcela ${inst.number}/${purchase.installmentsCount}</span>
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400">Fatura: ${formatShortMonth(inst.monthKey)}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-500">R$</span>
+            <input type="number" step="0.01" min="0" data-inst-index="${idx}" oninput="recalculateEditedInstallmentsTotal()" value="${inst.amount.toFixed(2)}" class="edit-inst-input app-field w-28 rounded-lg px-2.5 py-1.5 text-right text-xs font-mono focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+      `).join('');
+
+      recalculateEditedInstallmentsTotal();
+      openModal('modal-edit-installments');
+    }
+
+    function recalculateEditedInstallmentsTotal() {
+      let sum = 0;
+      document.querySelectorAll('.edit-inst-input').forEach(inp => {
+        sum += parseFloat(inp.value) || 0;
+      });
+      document.getElementById('edit-inst-new-total').textContent = formatBRL(sum);
+    }
+
+    function saveEditedInstallments(e) {
+      e.preventDefault();
+      const purchaseId = document.getElementById('edit-inst-purchase-id').value;
+      const purchase = state.cardPurchases.find(p => p.id === purchaseId);
+      if (!purchase) return;
+
+      let newTotal = 0;
+      document.querySelectorAll('.edit-inst-input').forEach(inp => {
+        const idx = parseInt(inp.dataset.instIndex, 10);
+        const val = parseFloat(inp.value) || 0;
+        purchase.installments[idx].amount = Number(val.toFixed(2));
+        newTotal += purchase.installments[idx].amount;
+      });
+
+      purchase.totalAmount = Number(newTotal.toFixed(2));
+      saveState();
+      closeModal('modal-edit-installments');
+      renderAll();
+      showToast('Parcelas futuras recalculadas com sucesso!', 'success');
+    }
+
+    function reconcileCardInvoice(cardId, monthKey) {
+      const inputEl = document.getElementById('reconcile-invoice-input');
+      const actualTotal = parseFloat(inputEl.value);
+      if (isNaN(actualTotal) || actualTotal < 0) {
+        showToast('Informe um valor válido para a fatura.', 'warning');
+        return;
+      }
+
+      const currentSum = getCardInvoiceTotal(cardId, monthKey);
+      const diff = Number((actualTotal - currentSum).toFixed(2));
+
+      if (diff <= 0) {
+        showToast(`O valor informado (${formatBRL(actualTotal)}) não é maior que os itens já lançados (${formatBRL(currentSum)}).`, 'info');
+        return;
+      }
+
+      state.cardPurchases.push({
+        id: uid('cp_adj'),
+        cardId,
+        description: 'Outros valores não lançados',
+        purchaseDate: `${monthKey}-01`,
+        totalAmount: diff,
+        installmentsCount: 1,
+        categoryId: 'cat_outros',
+        isAdjustment: true,
+        installments: [
+          { number: 1, monthKey, amount: diff }
+        ]
+      });
+
+      inputEl.value = '';
+      saveState();
+      renderAll();
+      showToast(`Diferença de ${formatBRL(diff)} adicionada como "Outros valores não lançados"!`, 'success');
+    }
+
+    function payCardInvoice(cardId, monthKey) {
+      const card = state.cards.find(c => c.id === cardId);
+      if (!card) return;
+
+      const invoiceKey = `${cardId}_${monthKey}`;
+      const alreadyPaid = !!state.paidInvoices[invoiceKey];
+
+      if (alreadyPaid) {
+        delete state.paidInvoices[invoiceKey];
+        state.transactions = state.transactions.filter(t => !(t.cardId === cardId && t.invoiceMonth === monthKey));
+        saveState();
+        renderAll();
+        showToast('Pagamento da fatura estornado.', 'info');
+        return;
+      }
+
+      const total = getCardInvoiceTotal(cardId, monthKey);
+      if (total <= 0) {
+        showToast('Não há valores lançados nesta fatura para pagar.', 'warning');
+        return;
+      }
+
+      const [y, m] = monthKey.split('-').map(Number);
+      const dueDay = clampDay(y, m - 1, card.dueDay);
+      const dueDate = `${monthKey}-${String(dueDay).padStart(2, '0')}`;
+
+      state.paidInvoices[invoiceKey] = true;
+      state.transactions.push({
+        id: uid('tx_inv'),
+        type: 'expense',
+        description: `Fatura Cartão ${card.name}`,
+        amount: total,
+        date: dueDate,
+        categoryId: 'cat_outros',
+        paymentMethod: 'Fatura de Cartão',
+        status: 'paid',
+        isRecurring: false,
+        cardId,
+        invoiceMonth: monthKey
+      });
+
+      saveState();
+      renderAll();
+      showToast(`Fatura de ${formatBRL(total)} paga e limite liberado!`, 'success');
+    }
+
+    /*************************************************************************
+     * 10. INTERACTIVE CALENDAR, NOTES & COVERAGE FORECAST
+     *************************************************************************/
+    function renderCalendarSection(monthKey) {
+      const forecast = calculateMonthForecast(monthKey);
+      const [y, m] = monthKey.split('-').map(Number);
+      const monthIndex = m - 1;
+      const firstWeekday = new Date(y, monthIndex, 1).getDay();
+      const daysInMonth = new Date(y, monthIndex + 1, 0).getDate();
+
+      const covBanner = document.getElementById('calendar-coverage-banner');
+      if (forecast.firstNegativeDate) {
+        covBanner.className = 'glass-card rounded-2xl p-5 border-l-4 border-l-rose-500';
+        covBanner.innerHTML = `
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h4 class="text-sm font-bold text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                Cobertura de Receita Insuficiente a partir de ${formatDateBR(forecast.firstNegativeDate)}
+              </h4>
+              <p class="text-xs text-slate-700 dark:text-slate-300 mt-1">
+                ${forecast.lastCoveredDate
+                  ? `Suas receitas cobrem as despesas até <strong>${formatDateBR(forecast.lastCoveredDate)}</strong>. A partir de <strong>${formatDateBR(forecast.firstNegativeDate)}</strong>, o saldo acumulado fica negativo.`
+                  : `Ainda não há receitas lançadas antes das despesas de <strong>${formatDateBR(forecast.firstNegativeDate)}</strong>.`}
+              </p>
+            </div>
+            <div class="text-left md:text-right shrink-0">
+              <span class="block text-[11px] text-slate-500 dark:text-slate-400">Saldo Final Projetado</span>
+              <span class="font-mono text-base font-bold ${forecast.projectedBalanceAfterPaid >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatBRL(forecast.projectedBalanceAfterPaid)}</span>
+            </div>
+          </div>
+        `;
+      } else {
+        covBanner.className = 'glass-card rounded-2xl p-5 border-l-4 border-l-emerald-500';
+        covBanner.innerHTML = `
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h4 class="text-sm font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                Receitas Cobrem 100% do Mês (Até ${daysInMonth}/${String(m).padStart(2, '0')}/${y})
+              </h4>
+              <p class="text-xs text-slate-700 dark:text-slate-300 mt-1">
+                Em todas as datas do mês, o saldo acumulado permanece positivo conforme o cronograma de entradas e saídas.
+              </p>
+            </div>
+            <div class="text-left md:text-right shrink-0">
+              <span class="block text-[11px] text-slate-500 dark:text-slate-400">Sobra Prevista no Fim do Mês</span>
+              <span class="font-mono text-base font-bold text-emerald-600 dark:text-emerald-400">${formatBRL(forecast.projectedBalanceAfterPaid)}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      const grid = document.getElementById('calendar-grid');
+      let cellsHTML = '';
+
+      for (let empty = 0; empty < firstWeekday; empty++) {
+        cellsHTML += `<div class="min-h-[86px] sm:min-h-[102px] rounded-xl bg-slate-200/40 dark:bg-slate-950/30 border border-slate-200/70 dark:border-slate-800/30"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${monthKey}-${String(d).padStart(2, '0')}`;
+        const dayData = forecast.dailyBalanceMap[dateStr];
+        const hasNote = !!(state.notes[dateStr] && state.notes[dateStr].trim());
+        const isToday = dateStr === `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const isFirstBreak = dateStr === forecast.firstNegativeDate;
+
+        const incSum = dayData.events.filter(e => e.type === 'income').reduce((a, b) => a + Number(b.amount), 0);
+        const expSum = dayData.events.filter(e => e.type === 'expense').reduce((a, b) => a + Number(b.amount), 0);
+
+        const coverageStrip = dayData.isCovered
+          ? 'border-b-2 border-b-emerald-500/70'
+          : 'border-b-2 border-b-rose-500 bg-rose-500/10 dark:bg-rose-950/25';
+
+        cellsHTML += `
+          <div onclick="openDayDetailModal('${dateStr}')" class="cursor-pointer min-h-[86px] sm:min-h-[102px] rounded-xl p-2 bg-white/80 dark:bg-slate-900/75 hover:bg-slate-100 dark:hover:bg-slate-800/80 border ${isFirstBreak ? 'border-rose-500 ring-1 ring-rose-500/50' : isToday ? 'border-indigo-500' : 'border-slate-200 dark:border-slate-800/80'} ${coverageStrip} flex flex-col justify-between transition group">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold ${isToday ? 'px-1.5 py-0.5 rounded-md bg-indigo-600 text-white' : 'text-slate-700 dark:text-slate-300'}">${d}</span>
+              <div class="flex items-center gap-1">
+                ${isFirstBreak ? '<span class="text-[9px] font-bold px-1 rounded-xs bg-rose-500 text-white" title="Saldo fica negativo aqui">!</span>' : ''}
+                ${hasNote ? '<i data-lucide="sticky-note" class="w-3 h-3 text-amber-500 dark:text-amber-400"></i>' : ''}
+              </div>
+            </div>
+
+            <div class="space-y-0.5 my-1">
+              ${incSum > 0 ? `<div class="text-[10px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 truncate">+${formatBRL(incSum)}</div>` : ''}
+              ${expSum > 0 ? `<div class="text-[10px] font-mono font-semibold text-rose-600 dark:text-rose-400 truncate">-${formatBRL(expSum)}</div>` : ''}
+            </div>
+
+            <div class="text-[9px] font-mono truncate ${dayData.balance >= 0 ? 'text-slate-500 dark:text-slate-400' : 'text-rose-600 dark:text-rose-400 font-bold'}">
+              S: ${formatBRL(dayData.balance)}
+            </div>
+          </div>
+        `;
+      }
+
+      grid.innerHTML = cellsHTML;
+
+      const ledgerEl = document.getElementById('chronological-ledger');
+      if (!forecast.txs.length) {
+        ledgerEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-8">Sem eventos financeiros neste mês.</p>`;
+      } else {
+        let running = 0;
+        ledgerEl.innerHTML = forecast.txs.map(ev => {
+          const isInc = ev.type === 'income';
+          running += isInc ? Number(ev.amount) : -Number(ev.amount);
+          const neg = running < 0;
+          return `
+            <div onclick="openDayDetailModal('${ev.date}')" class="cursor-pointer p-3 rounded-xl bg-slate-100/80 dark:bg-slate-950/80 border ${neg ? 'border-rose-500/40' : 'border-slate-200 dark:border-slate-800/80'} hover:border-slate-300 dark:hover:border-slate-700 transition">
+              <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                <span class="font-mono font-semibold text-slate-700 dark:text-slate-300">${formatDateBR(ev.date)}</span>
+                <span class="font-mono font-bold ${neg ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">Saldo: ${formatBRL(running)}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">${ev.description}</span>
+                <span class="font-mono text-xs font-bold shrink-0 ${isInc ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                  ${isInc ? '+' : '-'}${formatBRL(ev.amount)}
+                </span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function openDayDetailModal(dateStr) {
+      selectedCalendarDate = dateStr;
+      const mk = dateStr.slice(0, 7);
+      const forecast = calculateMonthForecast(mk);
+      const dayInfo = forecast.dailyBalanceMap[dateStr] || { balance: 0, events: [] };
+
+      document.getElementById('day-modal-title').textContent = `Agenda Financeira — ${formatDateBR(dateStr)}`;
+      document.getElementById('day-modal-balance-info').innerHTML = `Saldo acumulado previsto nesta data: <strong class="font-mono ${dayInfo.balance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatBRL(dayInfo.balance)}</strong>`;
+
+      const addBtn = document.getElementById('day-modal-add-btn');
+      addBtn.onclick = () => {
+        closeModal('modal-day-detail');
+        openTransactionModal(null, dateStr);
+      };
+
+      const txListEl = document.getElementById('day-modal-tx-list');
+      if (!dayInfo.events.length) {
+        txListEl.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center bg-slate-100 dark:bg-slate-950/50 rounded-xl">Nenhum lançamento agendado para esta data.</p>`;
+      } else {
+        txListEl.innerHTML = dayInfo.events.map(ev => {
+          const isPaid = ev.status === 'paid';
+          const isInc = ev.type === 'income';
+          return `
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <div class="min-w-0 pr-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${ev.description}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${isPaid ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}">
+                    ${isPaid ? 'Pago' : 'Aberto'}
+                  </span>
+                </div>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">${ev.paymentMethod} • <strong class="font-mono ${isInc ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatBRL(ev.amount)}</strong></span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="toggleTransactionStatus('${ev.id}')" class="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-emerald-600/30 text-emerald-600 dark:text-emerald-400" title="Pagar / Receber">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                </button>
+                ${!ev.isInvoiceVirtual ? `
+                  <button onclick="openQuickValueModal('${ev.id}')" class="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-amber-600/30 text-amber-600 dark:text-amber-300" title="Atualizar Valor">
+                    <i data-lucide="dollar-sign" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="closeModal('modal-day-detail'); openTransactionModal('${ev.id}')" class="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-indigo-600/30 text-indigo-600 dark:text-indigo-300" title="Editar">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="deleteTransaction('${ev.id}')" class="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-rose-600/30 text-rose-600 dark:text-rose-400" title="Excluir">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('day-modal-note').value = state.notes[dateStr] || '';
+      openModal('modal-day-detail');
+      lucide.createIcons();
+    }
+
+    function saveDayNote() {
+      if (!selectedCalendarDate) return;
+      const text = document.getElementById('day-modal-note').value.trim();
+      if (text) {
+        state.notes[selectedCalendarDate] = text;
+      } else {
+        delete state.notes[selectedCalendarDate];
+      }
+      saveState();
+      renderCalendarSection(selectedCalendarDate.slice(0, 7));
+      lucide.createIcons();
+      showToast('Nota salva na data!', 'success');
+    }
+
+    /*************************************************************************
+     * 11. CATEGORIES MANAGEMENT
+     *************************************************************************/
+    function populateCategorySelects() {
+      const optionsHTML = state.categories
+        .map(c => `<option value="${c.id}">${c.name}</option>`)
+        .join('');
+      const txCat = document.getElementById('tx-category');
+      const cpCat = document.getElementById('cp-category');
+      if (txCat) txCat.innerHTML = optionsHTML;
+      if (cpCat) cpCat.innerHTML = optionsHTML;
+    }
+
+    function renderCategoriesSection() {
+      const listEl = document.getElementById('categories-list');
+      if (!listEl) return;
+
+      const typeLabels = { expense: 'Despesa', income: 'Receita', both: 'Ambos' };
+
+      listEl.innerHTML = state.categories.map(cat => `
+        <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-100/80 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-3">
+            <span class="w-4 h-4 rounded-full shrink-0" style="background:${cat.color}"></span>
+            <div>
+              <h4 class="text-xs font-bold text-slate-900 dark:text-white">${cat.name}</h4>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">${typeLabels[cat.type] || 'Geral'}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="editCategory('${cat.id}')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-200 dark:hover:bg-slate-800" title="Editar">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="deleteCategory('${cat.id}')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-200 dark:hover:bg-slate-800" title="Excluir">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function saveCategory(e) {
+      e.preventDefault();
+      const id = document.getElementById('cat-id').value;
+      const payload = {
+        id: id || uid('cat'),
+        name: document.getElementById('cat-name').value.trim(),
+        type: document.getElementById('cat-type').value,
+        color: document.getElementById('cat-color').value
+      };
+
+      if (id) {
+        const idx = state.categories.findIndex(c => c.id === id);
+        if (idx !== -1) state.categories[idx] = payload;
+      } else {
+        state.categories.push(payload);
+      }
+
+      saveState();
+      resetCategoryForm();
+      renderAll();
+      showToast('Categoria salva com sucesso!', 'success');
+    }
+
+    function editCategory(catId) {
+      const cat = state.categories.find(c => c.id === catId);
+      if (!cat) return;
+      document.getElementById('cat-form-title').textContent = 'Editar Categoria';
+      document.getElementById('cat-id').value = cat.id;
+      document.getElementById('cat-name').value = cat.name;
+      document.getElementById('cat-type').value = cat.type;
+      document.getElementById('cat-color').value = cat.color;
+    }
+
+    function resetCategoryForm() {
+      document.getElementById('cat-form-title').textContent = 'Nova Categoria';
+      document.getElementById('category-form').reset();
+      document.getElementById('cat-id').value = '';
+      document.getElementById('cat-color').value = '#10b981';
+    }
+
+    function deleteCategory(catId) {
+      if (state.categories.length <= 1) {
+        showToast('Mantenha ao menos uma categoria cadastrada.', 'warning');
+        return;
+      }
+      state.categories = state.categories.filter(c => c.id !== catId);
+      saveState();
+      renderAll();
+      showToast('Categoria excluída.', 'info');
+    }
+
+    /*************************************************************************
+     * 12. CLOUD CONFIG, BACKUP & EXPORT/IMPORT
+     *************************************************************************/
+    function updateCloudUIStatus() {
+      const label = document.getElementById('sync-provider-label');
+      const desc = document.getElementById('sync-status-desc');
+      const sbBadge = document.getElementById('supabase-badge');
+      const fbBadge = document.getElementById('firebase-badge');
+
+      if (cloudConfig.supabase?.url) document.getElementById('sb-url').value = cloudConfig.supabase.url;
+      if (cloudConfig.supabase?.key) document.getElementById('sb-key').value = cloudConfig.supabase.key;
+      if (cloudConfig.firebase?.raw) document.getElementById('fb-config').value = cloudConfig.firebase.raw;
+
+      if (cloudConfig.activeProvider === 'supabase') {
+        label.textContent = 'Supabase Cloud Ativo';
+        desc.textContent = 'Sincronização automática habilitada com PostgreSQL.';
+        sbBadge.textContent = 'Conectado';
+        sbBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300';
+      } else if (cloudConfig.activeProvider === 'firebase') {
+        label.textContent = 'Firebase Cloud Ativo';
+        desc.textContent = 'Sincronização automática habilitada com Firestore.';
+        fbBadge.textContent = 'Conectado';
+        fbBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-700 dark:text-amber-300';
+      } else {
+        label.textContent = 'Armazenamento Local';
+        desc.textContent = 'Pronto para valores reais. Conecte Supabase ou Firebase na aba Cloud.';
+      }
+    }
+
+    function saveCloudConfig(provider) {
+      if (provider === 'supabase') {
+        const url = document.getElementById('sb-url').value.trim().replace(/\/$/, '');
+        const key = document.getElementById('sb-key').value.trim();
+        if (!url || !key) {
+          showToast('Preencha a Project URL e a Anon Key do Supabase.', 'warning');
+          return;
+        }
+        cloudConfig.supabase = { url, key };
+        cloudConfig.activeProvider = 'supabase';
+      } else if (provider === 'firebase') {
+        const raw = document.getElementById('fb-config').value.trim();
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed.apiKey || !parsed.projectId) throw new Error('Campos inválidos');
+          cloudConfig.firebase = { apiKey: parsed.apiKey, projectId: parsed.projectId, raw };
+          cloudConfig.activeProvider = 'firebase';
+        } catch (err) {
+          showToast('JSON do Firebase inválido. Verifique apiKey e projectId.', 'error');
+          return;
+        }
+      }
+
+      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudConfig));
+      updateCloudUIStatus();
+      syncToCloudBackground();
+      showToast(`Integração com ${provider.toUpperCase()} salva e ativada!`, 'success');
+    }
+
+    async function testCloudConnection(provider) {
+      showToast(`Testando conexão com ${provider.toUpperCase()}...`, 'info');
+      try {
+        if (provider === 'supabase') {
+          const url = document.getElementById('sb-url').value.trim().replace(/\/$/, '');
+          const key = document.getElementById('sb-key').value.trim();
+          const res = await fetch(`${url}/rest/v1/`, {
+            headers: { apikey: key, Authorization: `Bearer ${key}` }
+          });
+          if (res.ok) showToast('Conexão com Supabase validada com sucesso!', 'success');
+          else showToast(`Resposta HTTP ${res.status}. Verifique URL/Key e tabelas.`, 'warning');
+        } else {
+          const raw = document.getElementById('fb-config').value.trim();
+          const parsed = JSON.parse(raw);
+          const res = await fetch(`https://firestore.googleapis.com/v1/projects/${parsed.projectId}/databases/(default)/documents?key=${parsed.apiKey}`);
+          if (res.ok || res.status === 403) showToast('Projeto Firebase localizado com sucesso!', 'success');
+          else showToast(`Erro HTTP ${res.status} ao consultar Firebase.`, 'warning');
+        }
+      } catch (err) {
+        showToast('Não foi possível conectar. Verifique as credenciais ou CORS.', 'error');
+      }
+    }
+
+    function exportDataJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `sd-value-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast('Backup JSON exportado!', 'success');
+    }
+
+    function exportDataCSV() {
+      const headers = ['ID', 'Tipo', 'Data', 'Descricao', 'Categoria', 'Pagamento', 'Status', 'Valor'];
+      const rows = state.transactions.map(t => {
+        const cat = state.categories.find(c => c.id === t.categoryId)?.name || 'Outros';
+        return [t.id, t.type, t.date, `"${t.description.replace(/"/g, '""')}"`, `"${cat}"`, t.paymentMethod, t.status, t.amount].join(',');
+      });
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `sd-value-lancamentos-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      showToast('Planilha CSV exportada!', 'success');
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (Array.isArray(imported.transactions) && imported.transactions.length > 0 && typeof imported.transactions[0].date === 'number') {
+            state = transformExternalBackupToState(imported);
+            selectedCardId = state.cards[0]?.id || null;
+            const firstTxDate = state.transactions[state.transactions.length - 1]?.date;
+            if (firstTxDate) {
+              const [y, m] = firstTxDate.split('-').map(Number);
+              currentYear = y;
+              currentMonth = m - 1;
+            }
+          } else if (imported.transactions && imported.categories) {
+            state = {
+              categories: imported.categories || DEFAULT_CATEGORIES.map(c => ({ ...c })),
+              transactions: imported.transactions || [],
+              cards: imported.cards || [],
+              cardPurchases: imported.cardPurchases || [],
+              notes: imported.notes || {},
+              paidInvoices: imported.paidInvoices || {}
+            };
+          } else {
+            throw new Error('Formato inválido');
+          }
+          saveState();
+          renderAll();
+          showToast('Backup importado com sucesso!', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Arquivo JSON inválido ou incompatível.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function confirmClearAllData() {
+      initCleanState();
+      selectedCardId = null;
+      saveState();
+      renderAll();
+      showToast('Todos os lançamentos e cartões foram zerados.', 'info');
+    }
+
+    function copyCodeBlock(elementId) {
+      const text = document.getElementById(elementId).innerText;
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('Código copiado para a área de transferência!', 'success');
+    }
+
+    /*************************************************************************
+     * 13. MODAL HELPERS & INITIALIZATION
+     *************************************************************************/
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadState();
+      populateCategorySelects();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
