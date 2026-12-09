@@ -157,6 +157,10 @@
       <button onclick="openTransactionModal()" class="p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition active:scale-95" title="Novo Lançamento">
         <i data-lucide="plus" class="w-5 h-5"></i>
       </button>
+      <button onclick="openNotificationsModal()" class="relative p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Notificações">
+        <i data-lucide="bell" class="w-5 h-5"></i>
+        <span id="mobile-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+      </button>
       <button onclick="toggleMobileSidebar()" class="p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
         <i data-lucide="menu" class="w-5 h-5"></i>
       </button>
@@ -219,6 +223,16 @@
         <i data-lucide="tags" class="w-4 h-4"></i>
         <span>Categorias</span>
       </button>
+      <button onclick="switchTab('inbox')" data-tab="inbox" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all border border-transparent">
+        <i data-lucide="inbox" class="w-4 h-4"></i>
+        <span>Para Confirmar</span>
+        <span id="nav-inbox-badge" class="hidden ml-auto px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold">0</span>
+      </button>
+      <button onclick="switchTab('receivables')" data-tab="receivables" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all border border-transparent">
+        <i data-lucide="hand-coins" class="w-4 h-4"></i>
+        <span>Valores a Receber</span>
+        <span id="nav-receivables-badge" class="hidden ml-auto px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">0</span>
+      </button>
       <button onclick="switchTab('cloud')" data-tab="cloud" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all border border-transparent">
         <i data-lucide="cloud-cog" class="w-4 h-4"></i>
         <span>Cloud & GitHub</span>
@@ -276,6 +290,11 @@
           </button>
         </div>
 
+        <button onclick="openNotificationsModal()" class="relative px-3 py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 transition" title="Notificações">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Notificações</span>
+          <span id="desktop-notif-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </button>
         <button onclick="toggleTheme()" class="px-3.5 py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 transition" title="Alternar Modo Claro / Escuro">
           <i data-lucide="sun" class="w-4 h-4 hidden dark:inline text-amber-400"></i>
           <i data-lucide="moon" class="w-4 h-4 inline dark:hidden text-indigo-600"></i>
@@ -355,6 +374,32 @@
             </div>
             <div id="kpi-projected-balance" class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-300 tracking-tight">R$ 0,00</div>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Projeção final do mês</p>
+          </div>
+        </div>
+
+        <!-- Resumo: A Receber & Para Confirmar -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="glass-card rounded-2xl p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="hand-coins" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                A Receber
+              </h3>
+              <button onclick="switchTab('receivables')" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Ver valores a receber →</button>
+            </div>
+            <div id="dashboard-receivables-summary" class="text-xs text-slate-500 dark:text-slate-400"></div>
+            <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-2">Valores a receber não entram no saldo atual — só entram quando você marca como recebido.</p>
+          </div>
+          <div class="glass-card rounded-2xl p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="inbox" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
+                Para Confirmar
+              </h3>
+              <button onclick="switchTab('inbox')" class="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline">Revisar sugestões →</button>
+            </div>
+            <div id="dashboard-inbox-summary" class="text-xs text-slate-500 dark:text-slate-400"></div>
+            <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-2">Sugestões do Mestre a partir de e-mails e notificações. Nada aqui entrou nas suas contas.</p>
           </div>
         </div>
 
@@ -598,6 +643,56 @@
         </div>
       </section>
 
+      <!-- TAB: VALORES A RECEBER -->
+      <section id="tab-receivables" class="tab-content hidden space-y-5 sm:space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Valores a Receber</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Dinheiro que você tem para receber — de consórcios, reembolsos, vendas e outros. <strong>Valores a receber não entram no saldo atual</strong>; só entram nas contas quando você marca como recebido.</p>
+          </div>
+          <button onclick="openReceivableModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-emerald-600/20 transition">
+            <i data-lucide="plus" class="w-4 h-4"></i> Novo Valor a Receber
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+          <div class="glass-card rounded-2xl p-4 sm:p-5">
+            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total a Receber (pendente)</span>
+            <div id="recv-kpi-pending" class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tracking-tight mt-1">R$ 0,00</div>
+            <p id="recv-kpi-pending-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">0 item(ns) pendente(s)</p>
+          </div>
+          <div class="glass-card rounded-2xl p-4 sm:p-5">
+            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Vencido</span>
+            <div id="recv-kpi-overdue" class="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400 tracking-tight mt-1">R$ 0,00</div>
+            <p id="recv-kpi-overdue-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">0 item(ns) vencido(s)</p>
+          </div>
+          <div class="glass-card rounded-2xl p-4 sm:p-5">
+            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Já Recebido</span>
+            <div id="recv-kpi-received" class="text-2xl font-bold font-mono text-slate-900 dark:text-white tracking-tight mt-1">R$ 0,00</div>
+            <p id="recv-kpi-received-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">0 item(ns) recebido(s)</p>
+          </div>
+        </div>
+        <div id="receivables-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB: PARA CONFIRMAR (CAIXA DE ENTRADA DO MESTRE) -->
+      <section id="tab-inbox" class="tab-content hidden space-y-5 sm:space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Para Confirmar</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Sugestões do Mestre a partir de e-mails e notificações de Pix, compras e entradas/saídas. <strong>Nada aqui entrou nas suas contas.</strong> Confirme, edite ou descarte cada item.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="fetchMestreInbox(true)" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 transition">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i> Buscar sugestões do Mestre
+            </button>
+            <button onclick="openInboxManualModal()" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 transition">
+              <i data-lucide="plus" class="w-4 h-4"></i> Adicionar sugestão manual
+            </button>
+          </div>
+        </div>
+        <div id="inbox-list" class="space-y-2.5"></div>
+      </section>
+
       <!-- TAB 6: CLOUD & GITHUB -->
       <section id="tab-cloud" class="tab-content hidden space-y-6">
         <div class="glass-card rounded-2xl p-6">
@@ -769,6 +864,26 @@ END $$;</pre>
                 Baixar Projeto Modular (.ZIP)
               </button>
             </div>
+          </div>
+        </div>
+        <div class="glass-card rounded-2xl p-6 space-y-3">
+          <h4 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <i data-lucide="inbox" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
+            Como o Mestre envia sugestões (Para Confirmar)
+          </h4>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            O Mestre monitora seus e-mails e notificações de Pix, compras e entradas/saídas e grava as sugestões no arquivo <code class="px-1.5 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-800 font-mono">inbox.json</code>, na raiz do repositório. Ao abrir o app, ele importa automaticamente os itens novos para a aba <strong>Para Confirmar</strong>. <strong>Nada entra direto nas suas contas</strong> — você confirma, edita ou descarta cada sugestão.
+          </p>
+          <pre class="bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl p-3.5 text-[11px] font-mono text-slate-800 dark:text-slate-300 overflow-x-auto leading-relaxed">{"version": 1, "items": [{"id": "mestre_20261209_001", "source": "mestre",
+  "kind": "expense", "description": "Pix enviado", "amount": 105.29,
+  "date": "2026-12-09", "categoryName": "Outros Gastos",
+  "paymentMethod": "PIX", "rawText": "texto original da notificação"}]}
+kind: "income" | "expense" | "receivable" — amount pode ser null quando desconhecido.</pre>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="fetchMestreInbox(true)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Buscar sugestões do Mestre agora
+            </button>
+            <span id="inbox-fetch-status" class="text-[11px] text-slate-500 dark:text-slate-400"></span>
           </div>
         </div>
       </section>
@@ -1228,6 +1343,131 @@ END $$;</pre>
   <!-- ======================================================================
        MÓDULOS JAVASCRIPT INTEGRADOS (FUNCIONA TANTO EM ARQUIVO ÚNICO QUANTO ZIP)
        ====================================================================== -->
+  <!-- MODAL: VALOR A RECEBER -->
+  <div id="modal-receivable" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
+        <h3 id="recv-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Novo Valor a Receber</h3>
+        <button onclick="closeModal('modal-receivable')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="receivable-form" onsubmit="saveReceivable(event)" class="space-y-3.5 mt-4">
+        <input type="hidden" id="recv-id" />
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Descrição</label>
+          <input id="recv-desc" type="text" required placeholder="Ex: Bamaq Consórcio — Grupo 9001" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Pagador / Fonte</label>
+          <input id="recv-payer" type="text" placeholder="Ex: Bamaq Consórcio" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Valor (R$) — deixe em branco se não souber</label>
+            <input id="recv-amount" type="number" step="0.01" min="0" placeholder="A confirmar" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Vencimento / Previsão</label>
+            <input id="recv-due-date" type="date" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Observações</label>
+          <textarea id="recv-notes" rows="3" placeholder="Ex: conferir o valor no app, prazo, conta de recebimento..." class="app-field w-full rounded-xl p-3 text-xs focus:outline-none focus:border-emerald-500"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Status</label>
+          <select id="recv-status" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+            <option value="pending">Pendente (a receber)</option>
+            <option value="received">Recebido</option>
+            <option value="cancelled">Cancelado</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modal-receivable')" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/20">Salvar Valor a Receber</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SUGESTÃO MANUAL (PARA CONFIRMAR) -->
+  <div id="modal-inbox-manual" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Adicionar Sugestão Manual</h3>
+        <button onclick="closeModal('modal-inbox-manual')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-3">Isso cria apenas uma <strong>sugestão</strong> na caixa Para Confirmar. Nada entra nas suas contas até você confirmar.</p>
+      <form id="inbox-manual-form" onsubmit="saveManualInboxItem(event)" class="space-y-3.5 mt-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Descrição</label>
+          <input id="ibm-desc" type="text" required placeholder="Ex: Pix recebido de..." class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Tipo</label>
+            <select id="ibm-kind" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+              <option value="income">Receita (entrada)</option>
+              <option value="expense">Despesa (saída)</option>
+              <option value="receivable">Valor a receber</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Valor (R$) — deixe em branco se não souber</label>
+            <input id="ibm-amount" type="number" step="0.01" min="0" placeholder="A confirmar" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Data</label>
+            <input id="ibm-date" type="date" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Categoria sugerida</label>
+            <select id="inbox-manual-category" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Forma de pagamento sugerida</label>
+          <select id="ibm-payment" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+            <option value="PIX">PIX</option>
+            <option value="Boleto">Boleto</option>
+            <option value="Fatura de Cartão">Fatura de Cartão</option>
+            <option value="Débito/Dinheiro">Débito / Dinheiro</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Observação / texto original</label>
+          <textarea id="ibm-notes" rows="2" placeholder="Opcional" class="app-field w-full rounded-xl p-3 text-xs focus:outline-none focus:border-emerald-500"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modal-inbox-manual')" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">Adicionar à Caixa Para Confirmar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CENTRO DE NOTIFICAÇÕES -->
+  <div id="modal-notifications" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i data-lucide="bell" class="w-5 h-5 text-amber-500"></i> Notificações
+        </h3>
+        <button onclick="closeModal('modal-notifications')" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-3">Sugestões pendentes, valores a receber vencidos ou a vencer em 7 dias e contas do mês vencendo em 7 dias. Toque em um item para abrir a aba correspondente.</p>
+      <div id="notifications-list" class="space-y-2.5 mt-4 max-h-[60vh] overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
   <script id="mod-config">
     /* 1. CONFIGURAÇÃO, ESTADO GLOBAL E CONSTANTES */
     const DEFAULT_SUPABASE_URL = '';
@@ -1244,6 +1484,10 @@ END $$;</pre>
       cardPurchases: [],
       notes: {},
       paidInvoices: {},
+      receivables: [],
+      pendingInbox: [],
+      inboxSeenIds: [],
+      receivablesSeeded: false,
       updatedAt: null
     };
 
@@ -1271,6 +1515,9 @@ END $$;</pre>
     let selectedCalendarDate = null;
     let timelineChartInstance = null;
     let categoryChartInstance = null;
+    // Item da caixa "Para Confirmar" sendo editado no modal de lançamento/recebível.
+    // Ao salvar, o item pendente é removido — nada entra nas contas sem confirmação.
+    let pendingInboxIdBeingEdited = null;
 
     const DEFAULT_CATEGORIES = [
       { id: 'cat_salario', name: 'Salário / Renda', type: 'income', color: '#10b981' },
@@ -1440,8 +1687,43 @@ END $$;</pre>
         cardPurchases: [],
         notes: {},
         paidInvoices: {},
+        receivables: [],
+        pendingInbox: [],
+        inboxSeenIds: [],
+        receivablesSeeded: false,
         updatedAt: null
       };
+    }
+
+    // Seed do valor a receber real da Bamaq (Grupo 9001), sem inventar valor/prazo.
+    // Semear é feito UMA única vez (flag receivablesSeeded); se o usuário excluir
+    // o item, ele não volta. Chamado em loadState/renderAll.
+    function buildBamaqSeedReceivable() {
+      return {
+        id: uid('recv'),
+        description: 'Bamaq Consórcio — Grupo 9001',
+        payer: 'Bamaq Consórcio',
+        amount: null,
+        dueDate: '',
+        status: 'pending',
+        notes: 'Valor a confirmar no App Bamaq Consórcio (Pagamentos > Extrato completo). E-mail de errata de 09/12/2026: antes informaram que não havia valores a receber; após a última assembleia, há valores a receber. Sem prazo informado no e-mail.',
+        source: 'bamaq',
+        createdAt: new Date().toISOString(),
+        receivedTxId: null
+      };
+    }
+
+    function ensureReceivablesSeed() {
+      if (!state) return false;
+      if (!Array.isArray(state.receivables)) state.receivables = [];
+      if (!Array.isArray(state.pendingInbox)) state.pendingInbox = [];
+      if (!Array.isArray(state.inboxSeenIds)) state.inboxSeenIds = [];
+      if (state.receivablesSeeded) return false;
+      state.receivablesSeeded = true;
+      const already = state.receivables.some(r =>
+        (r.source || '') === 'bamaq' || (r.description || '').includes('Grupo 9001'));
+      if (!already) state.receivables.push(buildBamaqSeedReceivable());
+      return true;
     }
 
     function hasMeaningfulLocalData() {
@@ -1449,6 +1731,8 @@ END $$;</pre>
         state.transactions.length > 0 ||
         state.cards.length > 0 ||
         state.cardPurchases.length > 0 ||
+        (state.receivables || []).length > 0 ||
+        (state.pendingInbox || []).length > 0 ||
         Object.keys(state.notes || {}).length > 0
       );
     }
@@ -1465,8 +1749,15 @@ END $$;</pre>
             cardPurchases: parsed.cardPurchases || [],
             notes: parsed.notes || {},
             paidInvoices: parsed.paidInvoices || {},
+            receivables: parsed.receivables || [],
+            pendingInbox: parsed.pendingInbox || [],
+            inboxSeenIds: parsed.inboxSeenIds || [],
+            receivablesSeeded: Boolean(parsed.receivablesSeeded),
             updatedAt: parsed.updatedAt || null
           };
+          if (ensureReceivablesSeed()) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignora */ }
+          }
         } else {
           initCleanState();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1646,8 +1937,13 @@ END $$;</pre>
           cardPurchases: remotePayload.cardPurchases || [],
           notes: remotePayload.notes || {},
           paidInvoices: remotePayload.paidInvoices || {},
+          receivables: remotePayload.receivables || [],
+          pendingInbox: remotePayload.pendingInbox || [],
+          inboxSeenIds: remotePayload.inboxSeenIds || [],
+          receivablesSeeded: Boolean(remotePayload.receivablesSeeded),
           updatedAt: remoteUpdatedAt || remotePayload.updatedAt || new Date().toISOString()
         };
+        ensureReceivablesSeed();
         saveState(true);
         renderAll();
         lastSyncedAtLabel = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -2469,6 +2765,9 @@ END $$;</pre>
 
     function saveTransaction(event) {
       event.preventDefault();
+      // Item da caixa "Para Confirmar" sendo editado: ao salvar, ele sai da caixa.
+      const inboxIdToRemove = pendingInboxIdBeingEdited;
+      pendingInboxIdBeingEdited = null;
       const id = document.getElementById('tx-id').value;
       const condMode = document.getElementById('tx-condition-mode').value;
       const baseDesc = document.getElementById('tx-desc').value.trim();
@@ -2512,6 +2811,7 @@ END $$;</pre>
           });
         }
 
+        if (inboxIdToRemove) state.pendingInbox = (state.pendingInbox || []).filter(i => i.id !== inboxIdToRemove);
         saveState();
         closeModal('modal-transaction');
         renderAll();
@@ -2536,6 +2836,7 @@ END $$;</pre>
         state.transactions.push({ ...payload, id: uid('tx') });
       }
 
+      if (inboxIdToRemove) state.pendingInbox = (state.pendingInbox || []).filter(i => i.id !== inboxIdToRemove);
       saveState();
       closeModal('modal-transaction');
       renderAll();
@@ -3307,7 +3608,7 @@ END $$;</pre>
     /* 8. MÓDULO DE CATEGORIAS, IMPORT/EXPORT JSON/CSV E GERADOR DE ZIP */
     function populateCategorySelects() {
       const optionsHtml = state.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
-      ['tx-category', 'cp-category'].forEach(selId => {
+      ['tx-category', 'cp-category', 'inbox-manual-category'].forEach(selId => {
         const el = document.getElementById(selId);
         if (el) {
           const prev = el.value;
@@ -3483,7 +3784,7 @@ END $$;</pre>
         }
       });
 
-      return { categories, cards, transactions, cardPurchases, notes, paidInvoices };
+      return { categories, cards, transactions, cardPurchases, notes, paidInvoices, receivables: [], pendingInbox: [], inboxSeenIds: [], receivablesSeeded: false };
     }
 
     function exportDataJSON() {
@@ -3533,7 +3834,11 @@ END $$;</pre>
               cards: imported.cards || [],
               cardPurchases: imported.cardPurchases || [],
               notes: imported.notes || {},
-              paidInvoices: imported.paidInvoices || {}
+              paidInvoices: imported.paidInvoices || {},
+              receivables: imported.receivables || [],
+              pendingInbox: imported.pendingInbox || [],
+              inboxSeenIds: imported.inboxSeenIds || [],
+              receivablesSeeded: Boolean(imported.receivablesSeeded)
             };
           } else {
             throw new Error('Formato inválido');
@@ -3552,6 +3857,8 @@ END $$;</pre>
 
     function confirmClearAllData() {
       initCleanState();
+      // "Zerar dados" é uma limpeza explícita: não recriar o seed da Bamaq depois.
+      state.receivablesSeeded = true;
       selectedCardId = null;
       saveState();
       renderAll();
@@ -3589,6 +3896,7 @@ END $$;</pre>
           { path: 'js/cards.js', id: 'mod-cards' },
           { path: 'js/calendar.js', id: 'mod-calendar' },
           { path: 'js/categories-backup.js', id: 'mod-categories-backup' },
+          { path: 'js/receivables-inbox.js', id: 'mod-receivables-inbox' },
           { path: 'js/app.js', id: 'mod-app' }
         ];
 
@@ -3635,6 +3943,553 @@ END $$;</pre>
     }
   </script>
 
+  <script id="mod-receivables-inbox">
+    /* 10. MÓDULO DE VALORES A RECEBER, CAIXA "PARA CONFIRMAR" E NOTIFICAÇÕES
+       Regra de ouro: nada que o Mestre sugere entra direto nas contas.
+       Tudo fica na caixa "Para Confirmar" até o usuário confirmar, editar ou descartar. */
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function todayIso() {
+      return msToIsoDateBR(Date.now());
+    }
+
+    function daysUntilIso(isoStr) {
+      if (!isoStr) return null;
+      const parts = isoStr.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(n => Number.isNaN(n))) return null;
+      const target = new Date(parts[0], parts[1] - 1, parts[2]);
+      const today = new Date();
+      const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      return Math.round((target - todayMid) / 86400000);
+    }
+
+    function receivableAmountText(r) {
+      const amt = Number(r.amount);
+      return (r.amount === null || r.amount === undefined || r.amount === '' || !(amt > 0))
+        ? 'A confirmar'
+        : formatBRL(amt);
+    }
+
+    function receivableStatusInfo(r) {
+      if (r.status === 'received') return { label: 'Recebido', cls: 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' };
+      if (r.status === 'cancelled') return { label: 'Cancelado', cls: 'bg-slate-500/20 text-slate-600 dark:text-slate-300' };
+      const d = daysUntilIso(r.dueDate);
+      if (d !== null && d < 0) return { label: `Vencido há ${Math.abs(d)} dia(s)`, cls: 'bg-rose-500/20 text-rose-700 dark:text-rose-300' };
+      if (d !== null && d === 0) return { label: 'Vence hoje', cls: 'bg-amber-500/20 text-amber-700 dark:text-amber-300' };
+      if (d !== null && d <= 7) return { label: `Vence em ${d} dia(s)`, cls: 'bg-amber-500/20 text-amber-700 dark:text-amber-300' };
+      return { label: 'Pendente', cls: 'bg-amber-500/20 text-amber-700 dark:text-amber-300' };
+    }
+
+    function pendingReceivables() {
+      return (state.receivables || []).filter(r => r.status === 'pending');
+    }
+
+    function receivablesAttention() {
+      return pendingReceivables().filter(r => {
+        const d = daysUntilIso(r.dueDate);
+        return d !== null && d <= 7;
+      });
+    }
+
+    function renderReceivables() {
+      const listEl = document.getElementById('receivables-list');
+      const items = [...(state.receivables || [])].sort((a, b) => {
+        const rank = r => (r.status === 'pending' ? 0 : r.status === 'received' ? 1 : 2);
+        if (rank(a) !== rank(b)) return rank(a) - rank(b);
+        const da = a.dueDate || '9999-12-31';
+        const db = b.dueDate || '9999-12-31';
+        return da.localeCompare(db);
+      });
+
+      const pending = items.filter(r => r.status === 'pending');
+      const overdue = pending.filter(r => { const d = daysUntilIso(r.dueDate); return d !== null && d < 0; });
+      const received = items.filter(r => r.status === 'received');
+      const sum = arr => arr.reduce((acc, r) => acc + (Number(r.amount) > 0 ? Number(r.amount) : 0), 0);
+      const unknownCount = arr => arr.filter(r => !(Number(r.amount) > 0)).length;
+
+      const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      setText('recv-kpi-pending', formatBRL(sum(pending)));
+      setText('recv-kpi-pending-sub', `${pending.length} item(ns) pendente(s)${unknownCount(pending) ? ` • ${unknownCount(pending)} sem valor confirmado` : ''}`);
+      setText('recv-kpi-overdue', formatBRL(sum(overdue)));
+      setText('recv-kpi-overdue-sub', `${overdue.length} item(ns) vencido(s)`);
+      setText('recv-kpi-received', formatBRL(sum(received)));
+      setText('recv-kpi-received-sub', `${received.length} item(ns) recebido(s)`);
+
+      const nextDue = pending.filter(r => r.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+      const dashEl = document.getElementById('dashboard-receivables-summary');
+      if (dashEl) {
+        dashEl.innerHTML = pending.length === 0
+          ? '<p>Nenhum valor a receber pendente.</p>'
+          : `<p class="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400">${formatBRL(sum(pending))}</p>
+             <p class="mt-1">${pending.length} item(ns) pendente(s)${unknownCount(pending) ? ` • ${unknownCount(pending)} sem valor confirmado` : ''}${nextDue ? ` • Próximo vencimento: <strong>${escapeHtml(nextDue.description)}</strong> em ${formatDateBR(nextDue.dueDate)}` : ''}</p>`;
+      }
+
+      if (!listEl) return;
+      if (items.length === 0) {
+        listEl.innerHTML = `<div class="glass-card rounded-2xl p-6 text-center text-xs text-slate-500 dark:text-slate-400">Nenhum valor a receber cadastrado. Clique em "Novo Valor a Receber" para adicionar.</div>`;
+        return;
+      }
+      listEl.innerHTML = items.map(r => {
+        const st = receivableStatusInfo(r);
+        const isPending = r.status === 'pending';
+        return `
+          <div class="glass-card rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(r.description)}</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(r.payer || 'Pagador não informado')}${r.dueDate ? ` • Vencimento: ${formatDateBR(r.dueDate)}` : ' • Sem vencimento informado'}</p>
+                ${r.notes ? `<p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">${escapeHtml(r.notes)}</p>` : ''}
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-sm font-mono font-bold ${Number(r.amount) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}">${receivableAmountText(r)}</p>
+                <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${st.cls}">${st.label}</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-800/70">
+              ${isPending ? `
+                <button onclick="markReceivableReceived('${r.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Marcar como recebido</button>
+                <button onclick="openReceivableModal('${r.id}')" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold">Editar</button>
+                <button onclick="cancelReceivable('${r.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-semibold">Cancelar</button>` : ''}
+              ${r.status === 'cancelled' ? `<button onclick="reactivateReceivable('${r.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Reativar</button>` : ''}
+              <button onclick="deleteReceivable('${r.id}')" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-semibold">Excluir</button>
+              ${r.status === 'received' ? '<span class="text-[11px] text-slate-500 dark:text-slate-400">Já entrou nas contas como receita (PIX).</span>' : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function openReceivableModal(editId = null, prefill = null) {
+      const form = document.getElementById('receivable-form');
+      if (form) form.reset();
+      document.getElementById('recv-id').value = '';
+      document.getElementById('recv-modal-title').textContent = 'Novo Valor a Receber';
+      pendingInboxIdBeingEdited = null;
+
+      if (prefill) {
+        pendingInboxIdBeingEdited = prefill.id;
+        document.getElementById('recv-desc').value = prefill.description || '';
+        document.getElementById('recv-payer').value = prefill.payer || '';
+        document.getElementById('recv-amount').value = (prefill.amount !== null && prefill.amount !== undefined && prefill.amount !== '') ? prefill.amount : '';
+        document.getElementById('recv-due-date').value = prefill.date || '';
+        document.getElementById('recv-notes').value = prefill.rawText || prefill.notes || '';
+        document.getElementById('recv-status').value = 'pending';
+      } else if (editId) {
+        const r = (state.receivables || []).find(x => x.id === editId);
+        if (!r) return;
+        document.getElementById('recv-modal-title').textContent = 'Editar Valor a Receber';
+        document.getElementById('recv-id').value = r.id;
+        document.getElementById('recv-desc').value = r.description || '';
+        document.getElementById('recv-payer').value = r.payer || '';
+        document.getElementById('recv-amount').value = (r.amount !== null && r.amount !== undefined && r.amount !== '') ? r.amount : '';
+        document.getElementById('recv-due-date').value = r.dueDate || '';
+        document.getElementById('recv-notes').value = r.notes || '';
+        document.getElementById('recv-status').value = r.status || 'pending';
+      }
+
+      openModal('modal-receivable');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function saveReceivable(event) {
+      event.preventDefault();
+      const inboxIdToRemove = pendingInboxIdBeingEdited;
+      pendingInboxIdBeingEdited = null;
+      const id = document.getElementById('recv-id').value;
+      const rawAmount = document.getElementById('recv-amount').value;
+      const payload = {
+        description: document.getElementById('recv-desc').value.trim(),
+        payer: document.getElementById('recv-payer').value.trim(),
+        amount: rawAmount === '' ? null : Number(parseFloat(rawAmount).toFixed(2)),
+        dueDate: document.getElementById('recv-due-date').value || '',
+        notes: document.getElementById('recv-notes').value.trim(),
+        status: document.getElementById('recv-status').value
+      };
+
+      if (id) {
+        const idx = (state.receivables || []).findIndex(r => r.id === id);
+        if (idx >= 0) state.receivables[idx] = { ...state.receivables[idx], ...payload };
+      } else {
+        state.receivables.push({
+          ...payload,
+          id: uid('recv'),
+          source: 'manual',
+          createdAt: new Date().toISOString(),
+          receivedTxId: null
+        });
+      }
+
+      if (inboxIdToRemove) state.pendingInbox = (state.pendingInbox || []).filter(i => i.id !== inboxIdToRemove);
+      saveState();
+      closeModal('modal-receivable');
+      renderAll();
+      showToast('Valor a receber salvo!', 'success');
+    }
+
+    function markReceivableReceived(recvId) {
+      const r = (state.receivables || []).find(x => x.id === recvId);
+      if (!r || r.status === 'received') return;
+      if (!(Number(r.amount) > 0)) {
+        showToast('Informe o valor antes de dar baixa — edite o valor a receber.', 'warning');
+        openReceivableModal(recvId);
+        return;
+      }
+      // Nunca duplicar: se já existe lançamento vinculado, só marca como recebido.
+      const existingTx = r.receivedTxId ? state.transactions.find(t => t.id === r.receivedTxId) : null;
+      if (!existingTx) {
+        const cat = (state.categories || []).find(c => c.name === 'Outras Receitas')
+          || (state.categories || []).find(c => c.type === 'income')
+          || state.categories[0];
+        const txId = uid('tx');
+        state.transactions.push({
+          id: txId,
+          type: 'income',
+          description: r.description,
+          amount: Number(r.amount),
+          date: (r.dueDate && r.dueDate <= todayIso()) ? r.dueDate : todayIso(),
+          categoryId: cat ? cat.id : 'cat_extras',
+          paymentMethod: 'PIX',
+          status: 'paid',
+          isRecurring: false
+        });
+        r.receivedTxId = txId;
+      }
+      r.status = 'received';
+      saveState();
+      renderAll();
+      showToast('Valor marcado como recebido e lançado como receita (PIX).', 'success');
+    }
+
+    function cancelReceivable(recvId) {
+      const r = (state.receivables || []).find(x => x.id === recvId);
+      if (!r) return;
+      r.status = 'cancelled';
+      saveState();
+      renderAll();
+      showToast('Valor a receber cancelado.', 'info');
+    }
+
+    function reactivateReceivable(recvId) {
+      const r = (state.receivables || []).find(x => x.id === recvId);
+      if (!r) return;
+      r.status = 'pending';
+      saveState();
+      renderAll();
+      showToast('Valor a receber reativado.', 'success');
+    }
+
+    function deleteReceivable(recvId) {
+      state.receivables = (state.receivables || []).filter(r => r.id !== recvId);
+      saveState();
+      renderAll();
+      showToast('Valor a receber excluído.', 'info');
+    }
+
+    /* ---------------- Caixa "Para Confirmar" ---------------- */
+    function inboxSourceLabel(source) {
+      return { mestre: 'Mestre', gmail: 'Gmail', pix: 'Pix', manual: 'Manual' }[source] || 'Mestre';
+    }
+
+    function inboxKindLabel(kind) {
+      return { income: 'Receita', expense: 'Despesa', receivable: 'Valor a receber' }[kind] || 'Sugestão';
+    }
+
+    function resolveCategoryIdByName(name, type) {
+      const list = state.categories || [];
+      if (name) {
+        const found = list.find(c => c.name.toLowerCase() === String(name).toLowerCase().trim());
+        if (found) return found.id;
+      }
+      const fallbackName = type === 'income' ? 'Outras Receitas' : 'Outros Gastos';
+      return (list.find(c => c.name === fallbackName) || list.find(c => c.type === type) || list[0] || {}).id;
+    }
+
+    function renderInbox() {
+      const listEl = document.getElementById('inbox-list');
+      const items = [...(state.pendingInbox || [])].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+      const dashEl = document.getElementById('dashboard-inbox-summary');
+      if (dashEl) {
+        const total = items.reduce((acc, i) => acc + (Number(i.amount) > 0 ? Number(i.amount) : 0), 0);
+        dashEl.innerHTML = items.length === 0
+          ? '<p>Nenhuma sugestão pendente. Quando o Mestre encontrar algo em e-mails ou notificações, aparece aqui para você confirmar.</p>'
+          : `<p class="text-sm font-bold font-mono text-amber-600 dark:text-amber-400">${items.length} sugestão(ões) pendente(s)</p>
+             <p class="mt-1">Total sugerido: ${formatBRL(total)}${items.some(i => !(Number(i.amount) > 0)) ? ' • há item(ns) sem valor confirmado' : ''}</p>`;
+      }
+
+      if (!listEl) return;
+      if (items.length === 0) {
+        listEl.innerHTML = `<div class="glass-card rounded-2xl p-6 text-center">
+          <p class="text-sm font-bold text-slate-900 dark:text-white">Nada para confirmar no momento</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Quando o Mestre encontrar uma compra, um Pix ou uma entrada/saída em e-mails e notificações, a sugestão aparece aqui — sem entrar nas suas contas.</p>
+        </div>`;
+        return;
+      }
+      listEl.innerHTML = items.map(item => {
+        const catName = item.categoryName || (item.categoryId ? (state.categories.find(c => c.id === item.categoryId) || {}).name : '');
+        return `
+          <div class="glass-card rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <p class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(item.description)}</p>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">${inboxKindLabel(item.kind)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/15 text-slate-600 dark:text-slate-300">Origem: ${escapeHtml(inboxSourceLabel(item.source))}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${item.date ? formatDateBR(item.date) + ' • ' : ''}${escapeHtml(catName || 'Sem categoria sugerida')}${item.paymentMethod ? ' • ' + escapeHtml(item.paymentMethod) : ''}</p>
+                ${item.rawText ? `<p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">${escapeHtml(item.rawText)}</p>` : ''}
+              </div>
+              <span class="text-sm font-mono font-bold shrink-0 ${item.kind === 'income' || item.kind === 'receivable' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${(Number(item.amount) > 0) ? formatBRL(item.amount) : 'A confirmar'}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-800/70">
+              <button onclick="confirmInboxItem('${item.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Confirmar</button>
+              <button onclick="editInboxItem('${item.id}')" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold">Editar antes de confirmar</button>
+              <button onclick="discardInboxItem('${item.id}')" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-semibold">Descartar</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function removeInboxItem(id) {
+      state.pendingInbox = (state.pendingInbox || []).filter(i => i.id !== id);
+    }
+
+    function confirmInboxItem(itemId) {
+      const item = (state.pendingInbox || []).find(i => i.id === itemId);
+      if (!item) return;
+      if (!(Number(item.amount) > 0) && item.kind !== 'receivable') {
+        showToast('Este item não tem valor — edite antes de confirmar.', 'warning');
+        editInboxItem(itemId);
+        return;
+      }
+      if (item.kind === 'receivable') {
+        state.receivables.push({
+          id: uid('recv'),
+          description: item.description,
+          payer: item.payer || inboxSourceLabel(item.source),
+          amount: (Number(item.amount) > 0) ? Number(item.amount) : null,
+          dueDate: item.date || '',
+          status: 'pending',
+          notes: item.rawText || '',
+          source: item.source || 'mestre',
+          createdAt: new Date().toISOString(),
+          receivedTxId: null
+        });
+        removeInboxItem(itemId);
+        saveState();
+        renderAll();
+        showToast('Sugestão confirmada como valor a receber!', 'success');
+        return;
+      }
+      const type = item.kind === 'income' ? 'income' : 'expense';
+      state.transactions.push({
+        id: uid('tx'),
+        type,
+        description: item.description,
+        amount: Number(item.amount),
+        date: item.date || todayIso(),
+        categoryId: item.categoryId || resolveCategoryIdByName(item.categoryName, type),
+        paymentMethod: item.paymentMethod || 'PIX',
+        status: 'paid',
+        isRecurring: false
+      });
+      removeInboxItem(itemId);
+      saveState();
+      renderAll();
+      showToast('Sugestão confirmada e lançada nas contas!', 'success');
+    }
+
+    function openTransactionModalFromInbox(item) {
+      openTransactionModal();
+      pendingInboxIdBeingEdited = item.id;
+      setTxFormType(item.kind === 'income' ? 'income' : 'expense');
+      setTxConditionMode('single');
+      document.getElementById('tx-desc').value = item.description || '';
+      document.getElementById('tx-amount').value = (Number(item.amount) > 0) ? item.amount : '';
+      document.getElementById('tx-date').value = item.date || todayIso();
+      const type = item.kind === 'income' ? 'income' : 'expense';
+      document.getElementById('tx-category').value = item.categoryId || resolveCategoryIdByName(item.categoryName, type);
+      document.getElementById('tx-payment').value = item.paymentMethod || 'PIX';
+      document.getElementById('tx-status').value = 'paid';
+      document.getElementById('tx-recurring').checked = false;
+      document.getElementById('tx-modal-title').textContent = 'Confirmar sugestão — editar antes de lançar';
+    }
+
+    function editInboxItem(itemId) {
+      const item = (state.pendingInbox || []).find(i => i.id === itemId);
+      if (!item) return;
+      if (item.kind === 'receivable') {
+        openReceivableModal(null, item);
+        return;
+      }
+      openTransactionModalFromInbox(item);
+    }
+
+    function discardInboxItem(itemId) {
+      removeInboxItem(itemId);
+      saveState();
+      renderAll();
+      showToast('Sugestão descartada. Nada foi lançado nas contas.', 'info');
+    }
+
+    function openInboxManualModal() {
+      const form = document.getElementById('inbox-manual-form');
+      if (form) form.reset();
+      populateCategorySelects();
+      const dateEl = document.getElementById('ibm-date');
+      if (dateEl && !dateEl.value) dateEl.value = todayIso();
+      openModal('modal-inbox-manual');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function saveManualInboxItem(event) {
+      event.preventDefault();
+      const rawAmount = document.getElementById('ibm-amount').value;
+      const kind = document.getElementById('ibm-kind').value;
+      const catId = document.getElementById('inbox-manual-category').value;
+      const cat = (state.categories || []).find(c => c.id === catId);
+      state.pendingInbox.push({
+        id: uid('mestre'),
+        source: 'manual',
+        kind,
+        description: document.getElementById('ibm-desc').value.trim(),
+        amount: rawAmount === '' ? null : Number(parseFloat(rawAmount).toFixed(2)),
+        date: document.getElementById('ibm-date').value || todayIso(),
+        categoryId: catId || null,
+        categoryName: cat ? cat.name : '',
+        paymentMethod: document.getElementById('ibm-payment').value,
+        rawText: document.getElementById('ibm-notes').value.trim(),
+        status: 'pending',
+        createdAt: new Date().toISOString()
+      });
+      saveState();
+      closeModal('modal-inbox-manual');
+      renderAll();
+      showToast('Sugestão adicionada à caixa Para Confirmar.', 'success');
+    }
+
+    /* ---------------- Canal Mestre -> app (inbox.json) ---------------- */
+    async function fetchMestreInbox(manual = false) {
+      const statusEl = document.getElementById('inbox-fetch-status');
+      try {
+        const res = await fetch('inbox.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('inbox.json HTTP ' + res.status);
+        const data = await res.json();
+        const rawItems = Array.isArray(data.items) ? data.items : [];
+        let added = 0;
+        rawItems.forEach(raw => {
+          const id = String(raw.id || '').trim();
+          if (!id) return;
+          if ((state.inboxSeenIds || []).includes(id)) return;
+          if ((state.pendingInbox || []).some(i => i.id === id)) {
+            if (!state.inboxSeenIds.includes(id)) state.inboxSeenIds.push(id);
+            return;
+          }
+          const kind = ['income', 'expense', 'receivable'].includes(raw.kind) ? raw.kind : 'expense';
+          state.pendingInbox.push({
+            id,
+            source: raw.source || 'mestre',
+            kind,
+            description: String(raw.description || 'Sugestão do Mestre'),
+            amount: (raw.amount === null || raw.amount === undefined || raw.amount === '') ? null : Number(raw.amount),
+            date: raw.date || '',
+            categoryId: raw.categoryId || null,
+            categoryName: raw.categoryName || '',
+            payer: raw.payer || '',
+            paymentMethod: raw.paymentMethod || 'PIX',
+            rawText: raw.rawText || '',
+            status: 'pending',
+            createdAt: new Date().toISOString()
+          });
+          state.inboxSeenIds.push(id);
+          added++;
+        });
+        if (added > 0) {
+          saveState();
+          renderAll();
+          showToast(`${added} sugestão(ões) do Mestre adicionada(s) à caixa Para Confirmar.`, 'success');
+        } else if (manual) {
+          showToast('Nenhuma sugestão nova do Mestre.', 'info');
+        }
+        if (statusEl) statusEl.textContent = added > 0 ? `${added} sugestão(ões) nova(s) importada(s).` : 'Nenhuma sugestão nova.';
+      } catch (err) {
+        // Silencioso na abertura automática (file://, offline ou sem inbox.json).
+        // Só avisa quando o usuário clicou em "Buscar sugestões".
+        console.warn('fetchMestreInbox falhou (sem bloquear o app):', err);
+        if (manual) showToast('Não foi possível buscar inbox.json. Verifique se o arquivo está na mesma pasta do index.html.', 'warning');
+        if (statusEl) statusEl.textContent = 'Não foi possível buscar inbox.json agora.';
+      }
+    }
+
+    /* ---------------- Centro de notificações ---------------- */
+    function setBadge(id, count) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (count > 0) {
+        el.textContent = count > 99 ? '99+' : String(count);
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    }
+
+    function updateNotificationBadges() {
+      const inboxCount = (state.pendingInbox || []).filter(i => i.status === 'pending').length;
+      const recvPending = pendingReceivables().length;
+      const recvAttention = receivablesAttention().length;
+      setBadge('nav-inbox-badge', inboxCount);
+      setBadge('nav-receivables-badge', recvPending);
+      setBadge('desktop-notif-badge', inboxCount + recvAttention);
+      setBadge('mobile-notif-badge', inboxCount + recvAttention);
+    }
+
+    function openNotificationsModal() {
+      const listEl = document.getElementById('notifications-list');
+      if (!listEl) return;
+      const sections = [];
+
+      const inboxItems = (state.pendingInbox || []).filter(i => i.status === 'pending');
+      if (inboxItems.length) {
+        sections.push(`<p class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Para confirmar (${inboxItems.length})</p>` + inboxItems.slice(0, 10).map(item => `
+          <button onclick="closeModal('modal-notifications'); switchTab('inbox')" class="w-full text-left p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 transition">
+            <p class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(item.description)}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${inboxKindLabel(item.kind)} • ${(Number(item.amount) > 0) ? formatBRL(item.amount) : 'A confirmar'} • Origem: ${escapeHtml(inboxSourceLabel(item.source))}</p>
+          </button>`).join(''));
+      }
+
+      const attention = receivablesAttention();
+      if (attention.length) {
+        sections.push(`<p class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-2">Valores a receber — vencidos ou a vencer em 7 dias (${attention.length})</p>` + attention.map(r => `
+          <button onclick="closeModal('modal-notifications'); switchTab('receivables')" class="w-full text-left p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 transition">
+            <p class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(r.description)}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${receivableAmountText(r)}${r.dueDate ? ' • Vencimento: ' + formatDateBR(r.dueDate) : ''}</p>
+          </button>`).join(''));
+      }
+
+      const today = todayIso();
+      const in7 = new Date();
+      in7.setDate(in7.getDate() + 7);
+      const in7Iso = msToIsoDateBR(in7.getTime());
+      const bills = getEffectiveMonthItems(currentYear, currentMonth)
+        .filter(i => i.type === 'expense' && i.status !== 'paid' && i.date >= today && i.date <= in7Iso)
+        .sort((a, b) => a.date.localeCompare(b.date));
+      if (bills.length) {
+        sections.push(`<p class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-2">Contas do mês vencendo em 7 dias (${bills.length})</p>` + bills.slice(0, 10).map(item => `
+          <button onclick="closeModal('modal-notifications'); switchTab('transactions')" class="w-full text-left p-3 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800/60 transition">
+            <p class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(item.description)}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${formatDateBR(item.date)} • ${formatBRL(item.amount)}</p>
+          </button>`).join(''));
+      }
+
+      listEl.innerHTML = sections.length
+        ? sections.join('')
+        : `<div class="glass-card rounded-2xl p-6 text-center text-xs text-slate-500 dark:text-slate-400">Nenhuma notificação no momento. Sugestões pendentes, valores a receber e contas a vencer aparecem aqui.</div>`;
+      openModal('modal-notifications');
+      if (window.lucide) lucide.createIcons();
+    }
+  </script>
+
   <script id="mod-app">
     /* 9. ORQUESTRADOR, DASHBOARD, GRÁFICOS E BOOTSTRAP */
     function toggleMobileSidebar() {
@@ -3663,6 +4518,8 @@ END $$;</pre>
         cards: ['Cartões de Crédito & Faturas', 'Controle limites, melhor dia de compra, parcelamentos e fechamento de faturas'],
         calendar: ['Calendário & Previsão de Cobertura', 'Visualize até que data suas receitas cobrem as despesas e registre notas'],
         categories: ['Categorias Personalizadas', 'Organize despesas e receitas com categorias padrão ou personalizadas'],
+        inbox: ['Para Confirmar', 'Sugestões do Mestre a partir de e-mails e notificações — nada aqui entrou nas suas contas'],
+        receivables: ['Valores a Receber', 'Dinheiro que você tem para receber — não entra no saldo até ser marcado como recebido'],
         cloud: ['Cloud Sync, Backup & GitHub Pages', 'Sincronize via Supabase entre aparelhos ou exporte/importe backups']
       };
       const [t, s] = titles[tabId] || titles.dashboard;
@@ -3690,12 +4547,16 @@ END $$;</pre>
       const labelEl = document.getElementById('current-month-label');
       if (labelEl) labelEl.textContent = formatMonthLabel(currentYear, currentMonth);
 
+      if (ensureReceivablesSeed()) saveState(true);
       populateCategorySelects();
       renderDashboard();
       renderTransactions();
       renderCards();
       renderCalendar();
       renderCategories();
+      renderReceivables();
+      renderInbox();
+      updateNotificationBadges();
 
       if (window.lucide) lucide.createIcons();
     }
@@ -3979,6 +4840,8 @@ END $$;</pre>
       loadState();
       populateCategorySelects();
       renderAll();
+      // Canal Mestre -> app: importa inbox.json sem bloquear (falha silenciosa em file:// ou offline).
+      fetchMestreInbox(false);
     });
   </script>
 </body>
