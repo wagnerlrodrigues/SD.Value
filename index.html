@@ -699,10 +699,10 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h3 class="text-lg font-bold text-slate-900 dark:text-white">Para Confirmar</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Sugestões do Mestre a partir de e-mails e notificações de Pix, compras e entradas/saídas. <strong>Nada aqui entrou nas suas contas.</strong> Confirme, edite ou descarte cada item.</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Sugestões do Mestre (e-mails e notificações) e do app SD.Value Capture (notificações do celular via Supabase). <strong>Nada aqui entrou nas suas contas.</strong> Confirme, edite ou descarte cada item.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2.5">
-            <button onclick="fetchMestreInbox(true)" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 transition">
+            <button onclick="fetchAllSuggestions(true)" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 transition">
               <i data-lucide="refresh-cw" class="w-4 h-4"></i> Buscar sugestões do Mestre
             </button>
             <button onclick="openInboxManualModal()" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 transition">
@@ -865,6 +865,67 @@ BEGIN
 END $$;</pre>
           </div>
 
+          <div class="glass-card rounded-2xl p-6 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="smartphone" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
+                SQL — Tabela do app SD.Value Capture (sugestões pendentes)
+              </h4>
+              <button onclick="copyCodeBlock('supabase-capture-sql-code')" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1.5">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar SQL
+              </button>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              O app Android <strong>SD.Value Capture</strong> envia as notificações financeiras do celular para esta tabela, com <code class="px-1.5 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-800 font-mono">status='pending'</code>. O site importa os itens pendentes para a aba <strong>Para Confirmar</strong> e os marca como <code class="px-1.5 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-800 font-mono">imported</code>. <strong>Atenção:</strong> o app usa a chave anon, sem login — qualquer pessoa com essa chave poderia inserir uma sugestão falsa. Por isso nada aqui entra nas contas: tudo fica pendente até você confirmar, editar ou descartar.
+            </p>
+            <pre id="supabase-capture-sql-code" class="bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl p-3.5 text-[11px] font-mono text-slate-800 dark:text-slate-300 overflow-x-auto max-h-72 leading-relaxed">-- SD.Value Capture: tabela de sugestões pendentes do celular
+-- Execute no SQL Editor do seu projeto Supabase
+CREATE TABLE IF NOT EXISTS public.sd_value_pending_inbox (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  device_id TEXT NOT NULL,
+  source_app TEXT,
+  title TEXT,
+  body TEXT,
+  raw_text TEXT,
+  amount NUMERIC(12,2),
+  kind TEXT NOT NULL CHECK (kind IN ('income','expense')),
+  description TEXT NOT NULL,
+  occurred_at TIMESTAMPTZ,
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','imported','dismissed')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.sd_value_pending_inbox ENABLE ROW LEVEL SECURITY;
+
+-- O app usa a chave ANON (sem login): pode inserir e ler sugestões
+-- pendentes, e marcar as importadas. O site usa a mesma chave anon.
+GRANT SELECT, INSERT, UPDATE ON TABLE public.sd_value_pending_inbox TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.sd_value_pending_inbox TO authenticated;
+
+DROP POLICY IF EXISTS "Anon pode inserir sugestões" ON public.sd_value_pending_inbox;
+CREATE POLICY "Anon pode inserir sugestões"
+  ON public.sd_value_pending_inbox FOR INSERT
+  WITH CHECK (status = 'pending');
+
+DROP POLICY IF EXISTS "Anon pode ler pendentes" ON public.sd_value_pending_inbox;
+CREATE POLICY "Anon pode ler pendentes"
+  ON public.sd_value_pending_inbox FOR SELECT
+  USING (status = 'pending');
+
+DROP POLICY IF EXISTS "Anon pode marcar como importada" ON public.sd_value_pending_inbox;
+CREATE POLICY "Anon pode marcar como importada"
+  ON public.sd_value_pending_inbox FOR UPDATE
+  USING (status = 'pending')
+  WITH CHECK (status = 'imported');
+
+-- Usuário autenticado (o dono, no site): acesso total.
+DROP POLICY IF EXISTS "Usuário autenticado gerencia sugestões" ON public.sd_value_pending_inbox;
+CREATE POLICY "Usuário autenticado gerencia sugestões"
+  ON public.sd_value_pending_inbox FOR ALL
+  USING (auth.role() = 'authenticated');</pre>
+          </div>
+
           <div class="glass-card rounded-2xl p-6 space-y-4">
             <h4 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <i data-lucide="github" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
@@ -900,7 +961,7 @@ END $$;</pre>
   "paymentMethod": "PIX", "rawText": "texto original da notificação"}]}
 kind: "income" | "expense" | "receivable" — amount pode ser null quando desconhecido.</pre>
           <div class="flex flex-wrap items-center gap-2">
-            <button onclick="fetchMestreInbox(true)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <button onclick="fetchAllSuggestions(true)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Buscar sugestões do Mestre agora
             </button>
             <span id="inbox-fetch-status" class="text-[11px] text-slate-500 dark:text-slate-400"></span>
@@ -4208,7 +4269,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
 
     /* ---------------- Caixa "Para Confirmar" ---------------- */
     function inboxSourceLabel(source) {
-      return { mestre: 'Mestre', gmail: 'Gmail', pix: 'Pix', manual: 'Manual' }[source] || 'Mestre';
+      return { mestre: 'Mestre', gmail: 'Gmail', pix: 'Pix', manual: 'Manual', supabase: 'App Capture' }[source] || 'Mestre';
     }
 
     function inboxKindLabel(kind) {
@@ -4440,6 +4501,98 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         if (manual) showToast('Não foi possível buscar inbox.json. Verifique se o arquivo está na mesma pasta do index.html.', 'warning');
         if (statusEl) statusEl.textContent = 'Não foi possível buscar inbox.json agora.';
       }
+    }
+
+    /* ---------------- Canal App Capture (Supabase) -> app ----------------
+       O app Android "SD.Value Capture" envia as notificações financeiras do
+       celular para a tabela sd_value_pending_inbox do Supabase do usuário
+       (status='pending'). Aqui elas são importadas para a caixa
+       "Para Confirmar" — e só então marcadas como 'imported' no Supabase,
+       para não serem reimportadas. Nada entra nas contas sem confirmação.
+       Usa a mesma URL/chave anon configuradas na aba Cloud (cloudConfig),
+       sem depender de login: a tabela permite acesso anon apenas para
+       sugestões pendentes (ver SQL na aba Cloud). */
+    async function fetchSupabaseInbox(manual = false) {
+      const statusEl = document.getElementById('inbox-fetch-status');
+      const url = (cloudConfig.supabase?.url || '').trim();
+      const key = (cloudConfig.supabase?.key || '').trim();
+      if (!url || !key) {
+        if (manual) showToast('Configure o Supabase na aba Cloud para buscar sugestões do app Capture.', 'info');
+        return;
+      }
+      try {
+        const res = await fetch(
+          url.replace(/\/$/, '') + "/rest/v1/sd_value_pending_inbox?status=eq.pending&select=*&order=occurred_at.asc",
+          { headers: { apikey: key, Authorization: 'Bearer ' + key } }
+        );
+        if (!res.ok) throw new Error('Supabase HTTP ' + res.status);
+        const rows = await res.json();
+        let added = 0;
+        const importedIds = [];
+        (Array.isArray(rows) ? rows : []).forEach(row => {
+          if (!row || row.id === undefined || row.id === null) return;
+          const id = 'sb_' + String(row.id);
+          if ((state.inboxSeenIds || []).includes(id)) return;
+          if ((state.pendingInbox || []).some(i => i.id === id)) {
+            if (!state.inboxSeenIds.includes(id)) state.inboxSeenIds.push(id);
+            return;
+          }
+          const kind = row.kind === 'income' ? 'income' : 'expense';
+          const rawText = String(row.raw_text || row.body || '');
+          const paymentMethod = /pix/i.test(rawText) ? 'PIX'
+            : /cart[aã]o/i.test(rawText) ? 'Fatura de Cartão' : 'Débito/Dinheiro';
+          state.pendingInbox.push({
+            id,
+            source: 'supabase',
+            kind,
+            description: String(row.description || 'Sugestão do app Capture'),
+            amount: (row.amount === null || row.amount === undefined || row.amount === '') ? null : Number(row.amount),
+            date: row.occurred_at ? String(row.occurred_at).slice(0, 10) : '',
+            categoryId: null,
+            categoryName: kind === 'income' ? 'Outras Receitas' : 'Outros Gastos',
+            payer: '',
+            paymentMethod,
+            rawText,
+            status: 'pending',
+            createdAt: new Date().toISOString()
+          });
+          state.inboxSeenIds.push(id);
+          importedIds.push(row.id);
+          added++;
+        });
+        if (added > 0) {
+          saveState();
+          renderAll();
+          showToast(`${added} sugestão(ões) do app Capture adicionada(s) à caixa Para Confirmar.`, 'success');
+          // Marca como importadas para não reimportar (falha aqui não
+          // duplica localmente: o id já está em inboxSeenIds).
+          importedIds.forEach(async (rowId) => {
+            try {
+              await fetch(
+                url.replace(/\/$/, '') + '/rest/v1/sd_value_pending_inbox?id=eq.' + encodeURIComponent(rowId),
+                {
+                  method: 'PATCH',
+                  headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+                  body: JSON.stringify({ status: 'imported' })
+                }
+              );
+            } catch (e) { console.warn('Não foi possível marcar sugestão como importada:', rowId, e); }
+          });
+        } else if (manual) {
+          showToast('Nenhuma sugestão nova do app Capture.', 'info');
+        }
+        if (statusEl) statusEl.textContent = added > 0 ? `${added} sugestão(ões) nova(s) do app Capture.` : 'Nenhuma sugestão nova.';
+      } catch (err) {
+        console.warn('fetchSupabaseInbox falhou (sem bloquear o app):', err);
+        if (manual) showToast('Não foi possível buscar sugestões do app Capture. Confira o Supabase na aba Cloud.', 'warning');
+        if (statusEl) statusEl.textContent = 'Não foi possível buscar sugestões do app Capture agora.';
+      }
+    }
+
+    /** Busca sugestões dos dois canais: inbox.json (Mestre) e Supabase (app Capture). */
+    async function fetchAllSuggestions(manual = false) {
+      await fetchMestreInbox(manual);
+      await fetchSupabaseInbox(manual);
     }
 
     /* ---------------- Centro de notificações ---------------- */
@@ -4862,6 +5015,8 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       renderAll();
       // Canal Mestre -> app: importa inbox.json sem bloquear (falha silenciosa em file:// ou offline).
       fetchMestreInbox(false);
+      // Canal App Capture (Supabase): importa sugestões pendentes do celular.
+      fetchSupabaseInbox(false);
     });
   </script>
 </body>
