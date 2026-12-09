@@ -131,38 +131,51 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-  <!-- Mobile Top Header -->
-  <header class="lg:hidden sticky top-0 z-30 glass-card border-b border-slate-200 dark:border-slate-800/80 px-4 py-3 flex items-center justify-between">
-    <div class="flex items-center gap-2.5">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-        <span class="font-mono font-bold text-white text-sm">SD</span>
+  <!-- Mobile Top Header
+       Antes: logo + 6 botões em uma única linha (~470px) estouravam telas de
+       360-390px e os botões ficavam espremidos/cortados. Agora são duas
+       linhas: (1) logo + tema + sino + menu; (2) ações principais, cada uma
+       com flex-1 e texto truncado, sem estourar a largura. Todos os ids e
+       handlers foram mantidos (mobile-auth-btn, mobile-sync-indicator,
+       mobile-auth-label, mobile-notif-badge) para o JS existente continuar
+       funcionando. -->
+  <header class="lg:hidden sticky top-0 z-30 glass-card border-b border-slate-200 dark:border-slate-800/80 px-4 pt-3 pb-2.5 flex flex-col gap-2.5">
+    <div class="flex items-center justify-between gap-2 min-w-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-emerald-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <span class="font-mono font-bold text-white text-sm">SD</span>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base tracking-tight text-slate-900 dark:text-white leading-none truncate">SD.<span class="text-emerald-600 dark:text-emerald-400">Value</span></h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Finanças Pessoais</p>
+        </div>
       </div>
-      <div>
-        <h1 class="font-bold text-base tracking-tight text-slate-900 dark:text-white leading-none">SD.<span class="text-emerald-600 dark:text-emerald-400">Value</span></h1>
-        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Finanças Pessoais</p>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Alternar Tema Claro/Escuro" aria-label="Alternar tema claro e escuro">
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-indigo-600"></i>
+        </button>
+        <button onclick="openNotificationsModal()" class="relative p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Notificações" aria-label="Notificações">
+          <i data-lucide="bell" class="w-5 h-5"></i>
+          <span id="mobile-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </button>
+        <button onclick="toggleMobileSidebar()" class="p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" aria-label="Abrir menu">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
       </div>
     </div>
-    <div class="flex items-center gap-2">
-      <button onclick="openAuthModal()" id="mobile-auth-btn" class="px-2.5 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold flex items-center gap-1.5 transition" title="Conta & Sincronização Supabase">
-        <span id="mobile-sync-indicator" class="w-2 h-2 rounded-full bg-slate-400"></span>
-        <span id="mobile-auth-label" class="max-w-[85px] truncate">Entrar</span>
+    <div class="flex items-center gap-2 min-w-0">
+      <button onclick="openTransactionModal()" class="flex-1 min-w-0 py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition active:scale-95 text-xs font-semibold flex items-center justify-center gap-1.5" title="Novo Lançamento">
+        <i data-lucide="plus" class="w-4 h-4 shrink-0"></i>
+        <span class="truncate">Novo Lançamento</span>
       </button>
-      <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Alternar Tema Claro/Escuro">
-        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
-        <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-indigo-600"></i>
+      <button onclick="openCardPurchaseModal()" class="flex-1 min-w-0 py-2.5 px-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 transition active:scale-95 text-xs font-semibold flex items-center justify-center gap-1.5" title="Compra no Cartão">
+        <i data-lucide="credit-card" class="w-4 h-4 shrink-0"></i>
+        <span class="truncate">Compra no Cartão</span>
       </button>
-      <button onclick="openCardPurchaseModal()" class="p-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 transition active:scale-95" title="Compra no Cartão">
-        <i data-lucide="credit-card" class="w-4 h-4"></i>
-      </button>
-      <button onclick="openTransactionModal()" class="p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition active:scale-95" title="Novo Lançamento">
-        <i data-lucide="plus" class="w-5 h-5"></i>
-      </button>
-      <button onclick="openNotificationsModal()" class="relative p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Notificações">
-        <i data-lucide="bell" class="w-5 h-5"></i>
-        <span id="mobile-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
-      </button>
-      <button onclick="toggleMobileSidebar()" class="p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
-        <i data-lucide="menu" class="w-5 h-5"></i>
+      <button onclick="openAuthModal()" id="mobile-auth-btn" class="flex-1 min-w-0 py-2.5 px-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 transition" title="Conta & Sincronização Supabase">
+        <span id="mobile-sync-indicator" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+        <span id="mobile-auth-label" class="truncate">Entrar</span>
       </button>
     </div>
   </header>
