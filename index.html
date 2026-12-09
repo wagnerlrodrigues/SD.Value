@@ -279,47 +279,54 @@
 
   <!-- Main Workspace -->
   <main class="flex-1 min-w-0 flex flex-col">
-    <!-- Top Desktop Action Bar -->
-    <div class="hidden lg:flex items-center justify-between px-8 py-5 border-b border-slate-200 dark:border-slate-800/70 bg-white/80 dark:bg-slate-950/70 backdrop-blur-md sticky top-0 z-20">
-      <div>
-        <h2 id="page-title" class="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Visão Geral Financeira</h2>
-        <p id="page-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Acompanhe saldos, faturas, previsões de cobertura e fluxo de caixa</p>
+    <!-- Top Desktop Action Bar
+         Antes: título sem limite + chip da conta (~270px) + 4 botões com
+         texto faziam o texto quebrar em 2-3 linhas em larguras
+         intermediárias (~1548px). Agora: título encolhe com reticências,
+         botões nunca quebram linha (whitespace-nowrap + shrink-0) e os
+         rótulos menos importantes viram só ícone em telas menores
+         (Notificações e tema só mostram texto em 2xl; "Compra no Cartão"
+         só a partir de xl; "Novo Lançamento" sempre com texto). Ids e
+         handlers mantidos. -->
+    <div class="hidden lg:flex items-center justify-between gap-4 px-5 2xl:px-8 py-5 border-b border-slate-200 dark:border-slate-800/70 bg-white/80 dark:bg-slate-950/70 backdrop-blur-md sticky top-0 z-20">
+      <div class="min-w-0 flex-1">
+        <h2 id="page-title" class="text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate">Visão Geral Financeira</h2>
+        <p id="page-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">Acompanhe saldos, faturas, previsões de cobertura e fluxo de caixa</p>
       </div>
-      <div class="flex items-center gap-2.5">
-        <div id="desktop-auth-bar" class="flex items-center gap-2 bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700/80 rounded-xl px-3 py-1.5">
-          <span id="desktop-sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <div class="text-left">
-            <span id="desktop-auth-email" class="block text-[11px] font-semibold text-slate-800 dark:text-slate-200 max-w-[160px] truncate">Modo Local</span>
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="desktop-auth-bar" class="flex items-center gap-2 bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700/80 rounded-xl px-3 py-1.5 shrink-0 whitespace-nowrap">
+          <span id="desktop-sync-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+          <div class="text-left min-w-0">
+            <span id="desktop-auth-email" class="block text-[11px] font-semibold text-slate-800 dark:text-slate-200 max-w-[110px] xl:max-w-[160px] truncate">Modo Local</span>
             <span id="desktop-sync-state" class="block text-[10px] text-slate-500 dark:text-slate-400 leading-none">Offline / Local</span>
           </div>
-          <button onclick="triggerManualSync()" id="desktop-sync-now-btn" class="hidden p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 transition" title="Sincronizar Agora">
+          <button onclick="triggerManualSync()" id="desktop-sync-now-btn" class="hidden p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 transition shrink-0" title="Sincronizar Agora">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           </button>
-          <button onclick="openAuthModal()" id="desktop-login-btn" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition">
+          <button onclick="openAuthModal()" id="desktop-login-btn" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition whitespace-nowrap shrink-0">
             Entrar / Sincronizar
           </button>
-          <button onclick="handleSupabaseLogout()" id="desktop-logout-btn" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 text-[11px] font-semibold transition">
+          <button onclick="handleSupabaseLogout()" id="desktop-logout-btn" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 text-[11px] font-semibold transition whitespace-nowrap shrink-0">
             Sair
           </button>
         </div>
 
-        <button onclick="openNotificationsModal()" class="relative px-3 py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 transition" title="Notificações">
-          <i data-lucide="bell" class="w-4 h-4"></i>
-          <span class="hidden sm:inline">Notificações</span>
+        <button onclick="openNotificationsModal()" class="relative px-3 py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 transition whitespace-nowrap shrink-0" title="Notificações">
+          <i data-lucide="bell" class="w-4 h-4 shrink-0"></i>
+          <span class="hidden 2xl:inline">Notificações</span>
           <span id="desktop-notif-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
         </button>
-        <button onclick="toggleTheme()" class="px-3.5 py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 transition" title="Alternar Modo Claro / Escuro">
-          <i data-lucide="sun" class="w-4 h-4 hidden dark:inline text-amber-400"></i>
-          <i data-lucide="moon" class="w-4 h-4 inline dark:hidden text-indigo-600"></i>
-          <span class="hidden dark:inline">Modo Claro</span>
-          <span class="inline dark:hidden">Modo Escuro</span>
+        <button onclick="toggleTheme()" class="px-3.5 py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 transition whitespace-nowrap shrink-0" title="Alternar Modo Claro / Escuro">
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:inline text-amber-400 shrink-0"></i>
+          <i data-lucide="moon" class="w-4 h-4 inline dark:hidden text-indigo-600 shrink-0"></i>
+          <span class="hidden 2xl:inline"><span class="hidden dark:inline">Modo Claro</span><span class="inline dark:hidden">Modo Escuro</span></span>
         </button>
-        <button onclick="openCardPurchaseModal()" class="px-4 py-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-sm font-medium flex items-center gap-2 transition">
-          <i data-lucide="credit-card" class="w-4 h-4"></i>
-          <span>Compra no Cartão</span>
+        <button onclick="openCardPurchaseModal()" class="px-4 py-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-sm font-medium flex items-center gap-2 transition whitespace-nowrap shrink-0" title="Compra no Cartão">
+          <i data-lucide="credit-card" class="w-4 h-4 shrink-0"></i>
+          <span class="hidden xl:inline">Compra no Cartão</span>
         </button>
-        <button onclick="openTransactionModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 text-sm font-semibold flex items-center gap-2 transition active:scale-95">
-          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+        <button onclick="openTransactionModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 text-sm font-semibold flex items-center gap-2 transition active:scale-95 whitespace-nowrap shrink-0" title="Novo Lançamento">
+          <i data-lucide="plus-circle" class="w-4 h-4 shrink-0"></i>
           <span>Novo Lançamento</span>
         </button>
       </div>
