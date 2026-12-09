@@ -151,6 +151,9 @@
         <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
         <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-indigo-600"></i>
       </button>
+      <button onclick="openCardPurchaseModal()" class="p-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 transition active:scale-95" title="Compra no Cartão">
+        <i data-lucide="credit-card" class="w-4 h-4"></i>
+      </button>
       <button onclick="openTransactionModal()" class="p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition active:scale-95" title="Novo Lançamento">
         <i data-lucide="plus" class="w-5 h-5"></i>
       </button>
@@ -493,7 +496,6 @@
         </div>
 
         <div id="credit-cards-grid" class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 sm:gap-5"></div>
-        <div id="card-invoice-panel" class="glass-card rounded-2xl p-4 sm:p-6 space-y-6"></div>
       </section>
 
       <!-- TAB 4: CALENDÁRIO & PREVISÃO -->
@@ -749,6 +751,31 @@ END $$;</pre>
           </div>
 
           <div class="glass-card rounded-2xl p-6 space-y-4">
+            <h4 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i data-lucide="github" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+              Publicação no GitHub Pages & Projeto Modular
+            </h4>
+            <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Este sistema é 100% compatível com hospedagem estática gratuita no <strong>GitHub Pages</strong>. Você pode subir diretamente este arquivo único <code class="px-1.5 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-800 font-mono">index.html</code> ou baixar a estrutura separada em pastas (<code class="px-1.5 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-800 font-mono">css/</code> e <code class="px-1.5 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-800 font-mono">js/</code>).
+            </p>
+            <ol class="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 list-decimal list-inside">
+              <li>Crie um repositório público ou privado no GitHub.</li>
+              <li>Envie o arquivo <code class="font-mono">index.html</code> (ou o conteúdo do ZIP extraído).</li>
+              <li>Vá em <strong>Settings → Pages</strong>, selecione a branch <code class="font-mono">main</code> e salve.</li>
+            </ol>
+            <div class="pt-2">
+              <button onclick="downloadProjectZip()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition">
+                <i data-lucide="archive" class="w-4 h-4"></i>
+                Baixar Projeto Modular (.ZIP)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
   <!-- MODAL 1: LANÇAMENTO (COM OPÇÃO DE PARCELAMENTO PARA BOLETO, PIX, ETC.) -->
   <div id="modal-transaction" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
@@ -1191,6 +1218,11 @@ END $$;</pre>
         </button>
       </div>
     </div>
+  </div>
+
+  <!-- MODAL 9: FATURA DO CARTÃO & AJUSTE DE VALOR (SOBREPOSTO) -->
+  <div id="modal-card-invoice" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
+    <div id="card-invoice-modal-body" class="bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-700/80 rounded-t-3xl sm:rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto space-y-5"></div>
   </div>
 
   <!-- ======================================================================
@@ -2813,12 +2845,10 @@ END $$;</pre>
 
     function renderCards() {
       const grid = document.getElementById('credit-cards-grid');
-      const panel = document.getElementById('card-invoice-panel');
-      if (!grid || !panel) return;
+      if (!grid) return;
 
       if (state.cards.length === 0) {
         grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center text-xs text-slate-500 dark:text-slate-400">Nenhum cartão de crédito cadastrado. Clique em <strong>"Novo Cartão"</strong> para começar.</div>`;
-        panel.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-4">Cadastre um cartão acima para visualizar faturas, parcelas futuras e realizar ajustes.</p>`;
         return;
       }
 
@@ -2833,12 +2863,12 @@ END $$;</pre>
         const committed = getCardCommittedLimit(card.id, mKey);
         const available = Math.max(0, Number((card.creditLimit - committed).toFixed(2)));
         const usedPct = card.creditLimit > 0 ? Math.min(100, Math.round((committed / card.creditLimit) * 100)) : 0;
-        const isSelected = card.id === selectedCardId;
+        const isPaid = Boolean(state.paidInvoices?.[`${card.id}_${mKey}`]);
         const bgMain = card.colorHex || '#8A05BE';
         const bgDark = darkenHex(bgMain, 0.45);
 
         return `
-          <div onclick="selectedCardId='${card.id}'; renderCards()" class="rounded-2xl p-5 text-white cursor-pointer transition-all relative overflow-hidden shadow-lg ${isSelected ? 'ring-2 ring-emerald-400 scale-[1.01]' : 'opacity-90 hover:opacity-100'}" style="background: linear-gradient(135deg, ${bgMain}, ${bgDark})">
+          <div onclick="openCardInvoiceModal('${card.id}')" class="rounded-2xl p-5 text-white cursor-pointer transition-all relative overflow-hidden shadow-lg hover:scale-[1.01] active:scale-[0.99]" style="background: linear-gradient(135deg, ${bgMain}, ${bgDark})">
             <div class="flex items-center justify-between mb-4">
               <div>
                 <span class="text-[10px] uppercase tracking-widest opacity-80">${card.brand || 'Crédito'}</span>
@@ -2854,9 +2884,14 @@ END $$;</pre>
               </div>
             </div>
 
-            <div class="mb-4">
-              <span class="text-[11px] opacity-80 block">Fatura de ${formatMonthLabel(currentYear, currentMonth)}</span>
-              <span class="text-2xl font-mono font-bold">${formatBRL(invTotal)}</span>
+            <div class="mb-4 flex items-end justify-between gap-2">
+              <div>
+                <span class="text-[11px] opacity-80 block">Fatura de ${formatMonthLabel(currentYear, currentMonth)}</span>
+                <span class="text-2xl font-mono font-bold">${formatBRL(invTotal)}</span>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/25 backdrop-blur-xs">
+                ${invTotal > 0 ? (isPaid ? 'Paga ✓' : 'Ver / Ajustar →') : 'Detalhes →'}
+              </span>
             </div>
 
             <div class="space-y-1.5 text-xs">
@@ -2876,7 +2911,26 @@ END $$;</pre>
         `;
       }).join('');
 
-      const card = state.cards.find(c => c.id === selectedCardId);
+      const invModal = document.getElementById('modal-card-invoice');
+      if (invModal && !invModal.classList.contains('hidden') && selectedCardId) {
+        renderCardInvoiceModalContent(selectedCardId);
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openCardInvoiceModal(cardId) {
+      selectedCardId = cardId;
+      renderCardInvoiceModalContent(cardId);
+      openModal('modal-card-invoice');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderCardInvoiceModalContent(cardId) {
+      const container = document.getElementById('card-invoice-modal-body');
+      const card = state.cards.find(c => c.id === cardId);
+      if (!container || !card) return;
+
+      const mKey = getMonthKey(currentYear, currentMonth);
       const invTotal = getInvoiceTotalForMonth(card.id, mKey);
       const isPaid = Boolean(state.paidInvoices?.[`${card.id}_${mKey}`]);
 
@@ -2889,71 +2943,103 @@ END $$;</pre>
         }
       });
 
-      panel.innerHTML = `
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+      container.innerHTML = `
+        <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-slate-200 dark:border-slate-800">
           <div>
-            <div class="flex items-center gap-2.5">
-              <h4 class="text-base font-bold text-slate-900 dark:text-white">Fatura ${card.name} — ${formatMonthLabel(currentYear, currentMonth)}</h4>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="w-3 h-3 rounded-full" style="background:${card.colorHex || '#8A05BE'}"></span>
+              <h4 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Fatura ${card.name}</h4>
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
                 ${isPaid ? 'Fatura Paga' : 'Em Aberto'}
               </span>
             </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Total atual: <strong class="font-mono text-slate-900 dark:text-white">${formatBRL(invTotal)}</strong> • Vencimento dia ${card.dueDay}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              ${formatMonthLabel(currentYear, currentMonth)} • Venc. dia ${card.dueDay} • Total: <strong class="font-mono text-slate-900 dark:text-white">${formatBRL(invTotal)}</strong>
+            </p>
           </div>
+          <button onclick="closeModal('modal-card-invoice')" class="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5">
-              <input id="reconcile-invoice-input" type="number" step="0.01" min="0" placeholder="Valor real da fatura..." class="bg-transparent text-xs font-mono w-36 focus:outline-none text-slate-900 dark:text-white" />
-              <button onclick="reconcileInvoiceTotal('${card.id}', '${mKey}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition">
-                Atualizar Total
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-100/90 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Atualizar Valor Real da Fatura (R$)</label>
+            <div class="flex items-center gap-1.5">
+              <input id="reconcile-invoice-input" type="number" step="0.01" min="0" placeholder="Ex: 1250,00" class="app-field flex-1 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:border-indigo-500" />
+              <button onclick="reconcileInvoiceTotal('${card.id}', '${mKey}')" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0 transition">
+                Ajustar
               </button>
             </div>
-
-            <button onclick="togglePayInvoice('${card.id}', '${mKey}')" class="px-4 py-2 rounded-xl text-xs font-bold transition ${isPaid ? 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300' : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md'}">
+          </div>
+          <div class="flex items-end gap-2">
+            <button onclick="closeModal('modal-card-invoice'); openCardPurchaseModal()" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-xs font-bold transition">
+              + Nova Compra
+            </button>
+            <button onclick="togglePayInvoice('${card.id}', '${mKey}')" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition ${isPaid ? 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300' : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md'}">
               ${isPaid ? 'Reabrir Fatura' : 'Pagar Fatura'}
             </button>
           </div>
         </div>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <th class="py-2.5 px-3">Data Compra</th>
-                <th class="py-2.5 px-3">Descrição</th>
-                <th class="py-2.5 px-3">Parcela</th>
-                <th class="py-2.5 px-3 text-right">Valor na Fatura</th>
-                <th class="py-2.5 px-3 text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-200/70 dark:divide-slate-800/60 text-xs">
-              ${
-                invoicePurchases.length === 0
-                  ? `<tr><td colspan="5" class="py-8 text-center text-slate-500 dark:text-slate-400">Nenhum lançamento nesta fatura.</td></tr>`
-                  : invoicePurchases.map(({ purchase, installment }) => `
-                    <tr class="hover:bg-slate-100/60 dark:hover:bg-slate-800/40">
-                      <td class="py-3 px-3 font-mono text-slate-600 dark:text-slate-400">${formatDateBR(purchase.purchaseDate)}</td>
-                      <td class="py-3 px-3 font-semibold text-slate-900 dark:text-slate-100">${purchase.description}</td>
-                      <td class="py-3 px-3">
-                        <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold">
-                          ${installment.number}/${purchase.installmentsCount}
-                        </span>
-                      </td>
-                      <td class="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">${formatBRL(installment.amount)}</td>
-                      <td class="py-3 px-3 text-right space-x-1">
-                        ${purchase.installmentsCount > 1 ? `<button onclick="openEditInstallmentsModal('${purchase.id}')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold">Editar Parcelas</button>` : ''}
-                        <button onclick="deleteCardPurchase('${purchase.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-600 dark:text-rose-400" title="Excluir Compra">
-                          <i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i>
-                        </button>
-                      </td>
-                    </tr>
-                  `).join('')
-              }
-            </tbody>
-          </table>
+        <div class="space-y-2">
+          <h5 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Lançamentos nesta Fatura (${invoicePurchases.length})</h5>
+          ${
+            invoicePurchases.length === 0
+              ? `<p class="py-8 text-center text-xs text-slate-500 dark:text-slate-400">Nenhum lançamento nesta fatura.</p>`
+              : `
+                <div class="sm:hidden space-y-2">
+                  ${invoicePurchases.map(({ purchase, installment }) => `
+                    <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-xs font-bold text-slate-900 dark:text-white truncate">${purchase.description}</p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">${formatDateBR(purchase.purchaseDate)} • Parcela ${installment.number}/${purchase.installmentsCount}</p>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="text-xs font-mono font-bold text-slate-900 dark:text-white">${formatBRL(installment.amount)}</span>
+                        ${purchase.installmentsCount > 1 ? `<button onclick="openEditInstallmentsModal('${purchase.id}')" class="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200" title="Editar Parcelas"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i></button>` : ''}
+                        <button onclick="deleteCardPurchase('${purchase.id}')" class="p-1.5 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400" title="Excluir"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="hidden sm:block overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-950 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <th class="py-2.5 px-3">Data</th>
+                        <th class="py-2.5 px-3">Descrição</th>
+                        <th class="py-2.5 px-3">Parcela</th>
+                        <th class="py-2.5 px-3 text-right">Valor</th>
+                        <th class="py-2.5 px-3 text-right">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200/70 dark:divide-slate-800/60 text-xs">
+                      ${invoicePurchases.map(({ purchase, installment }) => `
+                        <tr class="hover:bg-slate-100/60 dark:hover:bg-slate-800/40">
+                          <td class="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400">${formatDateBR(purchase.purchaseDate)}</td>
+                          <td class="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100">${purchase.description}</td>
+                          <td class="py-2.5 px-3">
+                            <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold">
+                              ${installment.number}/${purchase.installmentsCount}
+                            </span>
+                          </td>
+                          <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">${formatBRL(installment.amount)}</td>
+                          <td class="py-2.5 px-3 text-right space-x-1">
+                            ${purchase.installmentsCount > 1 ? `<button onclick="openEditInstallmentsModal('${purchase.id}')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold">Editar Parcelas</button>` : ''}
+                            <button onclick="deleteCardPurchase('${purchase.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-600 dark:text-rose-400" title="Excluir Compra">
+                              <i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i>
+                            </button>
+                          </td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `
+          }
         </div>
       `;
-      if (window.lucide) lucide.createIcons();
     }
 
     function reconcileInvoiceTotal(cardId, monthKey) {
