@@ -583,6 +583,11 @@
                 <span class="flex items-center gap-1 text-amber-600 dark:text-amber-300"><i data-lucide="sticky-note" class="w-3 h-3"></i> Nota</span>
               </div>
             </div>
+            <div class="flex flex-wrap items-center gap-2 mb-4 sm:mb-5 text-xs">
+              <label for="opening-balance-input" class="font-semibold text-slate-700 dark:text-slate-300">Saldo no dia 01 deste mês (R$):</label>
+              <input id="opening-balance-input" type="number" step="0.01" min="0" placeholder="0,00" onchange="saveOpeningBalance(this.value)" class="app-field w-32 rounded-lg px-2.5 py-1.5 text-right font-mono" />
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">A cobertura do calendário parte daqui — sem ele, começa do zero.</span>
+            </div>
 
             <div class="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5 sm:mb-2">
               <div><span class="sm:hidden">D</span><span class="hidden sm:inline">Dom</span></div>
@@ -990,6 +995,17 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         </div>
         <input type="hidden" id="tx-type" value="expense" />
 
+        <!-- Importar: preenche o formulário a partir de uma sugestão Para Confirmar ou de um lançamento anterior -->
+        <div id="tx-import-box" class="space-y-2 p-3 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/10 border border-indigo-500/30">
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Importar de...</label>
+          <input id="tx-import-filter" type="text" placeholder="Buscar sugestão ou lançamento..." oninput="filterTxImportOptions()" class="app-field w-full rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+          <div class="flex gap-2">
+            <select id="tx-import-source" class="app-field flex-1 min-w-0 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"></select>
+            <button type="button" onclick="applyTxImport()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shrink-0">Aplicar</button>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">Importa os dados para o formulário — nada é lançado até você salvar. Sugestões do Para Confirmar saem da caixa só depois de salvas.</p>
+        </div>
+
         <div>
           <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Descrição</label>
           <input id="tx-desc" type="text" required placeholder="Ex: Empréstimo, Boleto Faculdade, Salário..." class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
@@ -1027,11 +1043,11 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label id="tx-amount-label" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Valor (R$)</label>
-            <input id="tx-amount" type="number" step="0.01" min="0.01" required oninput="updateTxInstallmentPreview()" placeholder="0,00" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:border-emerald-500" />
+            <input id="tx-amount" type="number" step="0.01" min="0.01" required oninput="updateTxInstallmentPreview(); updateTxCardPreview()" placeholder="0,00" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:border-emerald-500" />
           </div>
           <div>
             <label id="tx-date-label" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Data de Vencimento / Entrada</label>
-            <input id="tx-date" type="date" required onchange="updateTxInstallmentPreview()" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+            <input id="tx-date" type="date" required onchange="updateTxInstallmentPreview(); updateTxCardPreview()" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
           </div>
         </div>
 
@@ -1048,6 +1064,25 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
               <option value="Fatura de Cartão">Fatura de Cartão</option>
               <option value="Débito/Dinheiro">Débito / Dinheiro</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Cartão de crédito: só para despesa — vira compra no cartão, não lançamento avulso -->
+        <div id="tx-card-box" class="space-y-2">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Cartão de crédito</label>
+            <select id="tx-card-id" onchange="onTxCardChange()" class="app-field w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500"></select>
+          </div>
+          <div id="tx-card-installments-wrapper" class="hidden p-3 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/10 border border-indigo-500/30">
+            <div class="grid grid-cols-2 gap-3 items-center">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">Nº de Parcelas</label>
+                <select id="tx-card-installments" onchange="updateTxCardPreview()" class="app-field w-full rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"></select>
+              </div>
+              <div id="tx-card-preview" class="text-[11px] text-slate-700 dark:text-slate-300 leading-snug pt-3">
+                Escolha a data e o valor para ver a 1ª fatura.
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1256,6 +1291,18 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
           <button id="day-modal-add-btn" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
             <i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar nesta data
           </button>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Saldo no Fim do Dia</h4>
+          <div class="p-3.5 rounded-xl bg-amber-500/10 dark:bg-amber-500/10 border border-amber-500/30 space-y-2">
+            <p id="day-balance-info" class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">Informe o saldo real que você tinha no fim deste dia — a projeção passa a partir dele nos dias seguintes.</p>
+            <div class="flex gap-2">
+              <input id="day-balance-input" type="number" step="0.01" placeholder="0,00" class="app-field flex-1 min-w-0 rounded-xl px-3 py-2 text-sm font-mono focus:outline-none focus:border-amber-500" />
+              <button type="button" onclick="saveDayBalance()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition shrink-0">Salvar saldo</button>
+              <button type="button" onclick="clearDayBalance()" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition shrink-0">Limpar</button>
+            </div>
+          </div>
         </div>
 
         <div>
@@ -1569,6 +1616,8 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       pendingInbox: [],
       inboxSeenIds: [],
       receivablesSeeded: false,
+      openingBalances: {},
+      dayBalances: {},
       updatedAt: null
     };
 
@@ -1772,6 +1821,8 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         pendingInbox: [],
         inboxSeenIds: [],
         receivablesSeeded: false,
+        openingBalances: {},
+        dayBalances: {},
         updatedAt: null
       };
     }
@@ -1799,6 +1850,8 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       if (!Array.isArray(state.receivables)) state.receivables = [];
       if (!Array.isArray(state.pendingInbox)) state.pendingInbox = [];
       if (!Array.isArray(state.inboxSeenIds)) state.inboxSeenIds = [];
+      if (typeof state.openingBalances !== 'object' || state.openingBalances === null) state.openingBalances = {};
+      if (typeof state.dayBalances !== 'object' || state.dayBalances === null) state.dayBalances = {};
       if (state.receivablesSeeded) return false;
       state.receivablesSeeded = true;
       const already = state.receivables.some(r =>
@@ -1834,6 +1887,8 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
             pendingInbox: parsed.pendingInbox || [],
             inboxSeenIds: parsed.inboxSeenIds || [],
             receivablesSeeded: Boolean(parsed.receivablesSeeded),
+            openingBalances: parsed.openingBalances || {},
+            dayBalances: parsed.dayBalances || {},
             updatedAt: parsed.updatedAt || null
           };
           if (ensureReceivablesSeed()) {
@@ -2022,6 +2077,8 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
           pendingInbox: remotePayload.pendingInbox || [],
           inboxSeenIds: remotePayload.inboxSeenIds || [],
           receivablesSeeded: Boolean(remotePayload.receivablesSeeded),
+          openingBalances: remotePayload.openingBalances || {},
+          dayBalances: remotePayload.dayBalances || {},
           updatedAt: remoteUpdatedAt || remotePayload.updatedAt || new Date().toISOString()
         };
         ensureReceivablesSeed();
@@ -2526,11 +2583,20 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       const items = getEffectiveMonthItems(year, monthIndex);
       const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
 
-      let runningBalance = 0;
+      // A cobertura parte do saldo que o usuário tinha no dia 01 do mês
+      // (state.openingBalances[monthKey]), e não do zero: sem ele, o
+      // calendário mostrava saldo negativo mesmo com dinheiro em conta.
+      const openingBalance = Number(state.openingBalances?.[monthKey] || 0);
+      let runningBalance = Number(openingBalance.toFixed(2));
       const dailyMap = {};
       let firstNegativeDate = null;
       let lastCoveredDate = null;
       let hasAnyIncome = items.some(i => i.type === 'income');
+      // Saldos reais de fim de dia registrados pelo usuário (state.dayBalances):
+      // ao chegar num dia com saldo registrado, a projeção passa a partir
+      // dele — ele vira a âncora dos dias seguintes, em vez do valor calculado.
+      let anchoredCount = 0;
+      let lastAnchoredDate = null;
 
       for (let d = 1; d <= daysInMonth; d++) {
         const iso = `${monthKey}-${String(d).padStart(2, '0')}`;
@@ -2539,12 +2605,21 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         const dayExpense = dayItems.filter(i => i.type === 'expense').reduce((s, i) => s + Number(i.amount), 0);
 
         runningBalance = Number((runningBalance + dayIncome - dayExpense).toFixed(2));
+        const recordedDayBalance = state.dayBalances?.[iso];
+        const anchored = typeof recordedDayBalance === 'number' && Number.isFinite(recordedDayBalance);
+        if (anchored) {
+          runningBalance = Number(recordedDayBalance.toFixed(2));
+          anchoredCount += 1;
+          lastAnchoredDate = iso;
+        }
         dailyMap[iso] = {
           date: iso,
           items: dayItems,
           income: dayIncome,
           expense: dayExpense,
-          balance: runningBalance
+          balance: runningBalance,
+          anchored,
+          recordedBalance: anchored ? runningBalance : null
         };
 
         if (runningBalance < 0 && !firstNegativeDate) {
@@ -2555,7 +2630,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         }
       }
 
-      return { items, dailyMap, firstNegativeDate, lastCoveredDate, finalBalance: runningBalance, hasAnyIncome };
+      return { items, dailyMap, firstNegativeDate, lastCoveredDate, finalBalance: runningBalance, hasAnyIncome, openingBalance, anchoredCount, lastAnchoredDate };
     }
   </script>
 
@@ -2735,6 +2810,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         btnInc.className = 'py-2 rounded-lg text-xs font-bold transition bg-emerald-600 text-white';
         btnExp.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
       }
+      updateTxCardVisibility();
     }
 
     function setTxConditionMode(mode) {
@@ -2804,11 +2880,231 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       preview.innerHTML = `<strong>${count}x de ${formatBRL(each)}</strong><br/>Total: ${formatBRL(total)} • Última: ${formatDateBR(lastDate)}`;
     }
 
+    // Preenche o formulário de lançamento com dados já conhecidos (importação
+    // ou sugestão do Para Confirmar). Não salva nada — só preenche.
+    function prefillTxForm(data) {
+      setTxFormType(data.type);
+      setTxConditionMode('single');
+      document.getElementById('tx-desc').value = data.description || '';
+      document.getElementById('tx-amount').value = (Number(data.amount) > 0) ? data.amount : '';
+      document.getElementById('tx-date').value = data.date || todayIso();
+      document.getElementById('tx-category').value = data.categoryId || resolveCategoryIdByName(data.categoryName, data.type);
+      document.getElementById('tx-payment').value = data.paymentMethod || 'PIX';
+      document.getElementById('tx-status').value = data.status || 'paid';
+      document.getElementById('tx-recurring').checked = Boolean(data.isRecurring);
+      updateTxInstallmentPreview();
+      updateTxCardPreview();
+    }
+
+    // Marca um id de sugestão como já visto, para não ser reimportado do
+    // inbox.json nem do Supabase depois de lançado ou removido da caixa.
+    function markInboxSeen(id) {
+      if (!id) return;
+      if (!Array.isArray(state.inboxSeenIds)) state.inboxSeenIds = [];
+      if (!state.inboxSeenIds.includes(id)) state.inboxSeenIds.push(id);
+    }
+
+    function removePendingInboxAndMarkSeen(id) {
+      if (!id) return;
+      state.pendingInbox = (state.pendingInbox || []).filter(i => i.id !== id);
+      markInboxSeen(id);
+    }
+
+    // Opções de importação: sugestões pendentes do Para Confirmar (só receitas
+    // e despesas — recebíveis têm fluxo próprio) + últimos 10 lançamentos.
+    function populateTxImportOptions(filterText = '') {
+      const sel = document.getElementById('tx-import-source');
+      if (!sel) return;
+      const q = (filterText || '').toLowerCase().trim();
+      const match = label => !q || label.toLowerCase().includes(q);
+
+      let html = `<option value="">— Escolher origem —</option>`;
+      const inboxItems = (state.pendingInbox || []).filter(i => i.kind !== 'receivable');
+      const inboxOpts = inboxItems.map(i => {
+        const label = `${i.description || 'Sem descrição'} • ${formatBRL(i.amount || 0)}`;
+        return match(label) ? `<option value="inbox:${i.id}">Para Confirmar — ${label}</option>` : '';
+      }).join('');
+      if (inboxOpts) html += `<optgroup label="Sugestões (Para Confirmar)">${inboxOpts}</optgroup>`;
+
+      const recent = [...(state.transactions || [])]
+        .filter(t => t.date)
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, 10);
+      const txOpts = recent.map(t => {
+        const label = `${t.description || 'Sem descrição'} • ${formatBRL(t.amount || 0)} • ${formatDateBR(t.date)}`;
+        return match(label) ? `<option value="tx:${t.id}">${t.type === 'income' ? 'Receita' : 'Despesa'} — ${label}</option>` : '';
+      }).join('');
+      if (txOpts) html += `<optgroup label="Lançamentos recentes (copiar)">${txOpts}</optgroup>`;
+
+      sel.innerHTML = html;
+    }
+
+    function filterTxImportOptions() {
+      const q = document.getElementById('tx-import-filter')?.value || '';
+      populateTxImportOptions(q);
+    }
+
+    function applyTxImport() {
+      const value = document.getElementById('tx-import-source')?.value || '';
+      if (!value) {
+        showToast('Escolha uma sugestão ou um lançamento para importar.', 'warning');
+        return;
+      }
+      const [kind, id] = value.split(':');
+      if (kind === 'inbox') {
+        const item = (state.pendingInbox || []).find(i => i.id === id);
+        if (!item) {
+          showToast('Sugestão não encontrada — pode já ter sido lançada.', 'warning');
+          return;
+        }
+        const type = item.kind === 'income' ? 'income' : 'expense';
+        prefillTxForm({
+          type,
+          description: item.description,
+          amount: item.amount,
+          date: item.date,
+          categoryId: item.categoryId,
+          categoryName: item.categoryName,
+          paymentMethod: item.paymentMethod,
+          status: 'paid',
+          isRecurring: false
+        });
+        // Só sai da caixa ao salvar: se cancelar, continua pendente.
+        pendingInboxIdBeingEdited = item.id;
+        document.getElementById('tx-modal-title').textContent = 'Confirmar sugestão — editar antes de lançar';
+        showToast('Sugestão importada — revise e salve para lançar.', 'info');
+      } else if (kind === 'tx') {
+        const tx = (state.transactions || []).find(t => t.id === id);
+        if (!tx) {
+          showToast('Lançamento não encontrado.', 'warning');
+          return;
+        }
+        // Cópia: novo lançamento, sem editar o antigo.
+        document.getElementById('tx-id').value = '';
+        prefillTxForm({
+          type: tx.type,
+          description: tx.description,
+          amount: tx.amount,
+          date: tx.date,
+          categoryId: tx.categoryId,
+          categoryName: '',
+          paymentMethod: tx.paymentMethod,
+          status: tx.status,
+          isRecurring: false
+        });
+        document.getElementById('tx-modal-title').textContent = 'Novo Lançamento';
+        showToast('Dados copiados do lançamento anterior — revise e salve.', 'info');
+      }
+    }
+
+    // Cria uma compra no cartão com as parcelas calculadas pela mesma regra
+    // de sempre (computeFirstInvoiceMonthKey): compra no melhor dia ou depois
+    // vai para a fatura do mês seguinte. Usado pelo modal de compra no cartão
+    // e pelo lançamento com cartão — uma só regra, sem duplicar.
+    function addCardPurchase(card, { description, purchaseDate, categoryId, totalAmount, count }) {
+      const total = Number(totalAmount.toFixed(2));
+      const baseInstallment = Number((total / count).toFixed(2));
+      const firstMonthKey = computeFirstInvoiceMonthKey(purchaseDate, card);
+
+      const installments = [];
+      let accumulated = 0;
+      for (let i = 0; i < count; i++) {
+        const amt = i === count - 1 ? Number((total - accumulated).toFixed(2)) : baseInstallment;
+        accumulated = Number((accumulated + amt).toFixed(2));
+        installments.push({
+          number: i + 1,
+          monthKey: addMonthsToKey(firstMonthKey, i),
+          amount: amt
+        });
+      }
+
+      const purchase = {
+        id: uid('cp'),
+        cardId: card.id,
+        description,
+        purchaseDate,
+        totalAmount: total,
+        installmentsCount: count,
+        categoryId,
+        isAdjustment: false,
+        installments
+      };
+      state.cardPurchases.push(purchase);
+      return purchase;
+    }
+
+    function populateTxCardSelect() {
+      const sel = document.getElementById('tx-card-id');
+      if (sel) {
+        sel.innerHTML = `<option value="">Não — pagamento à vista/débito</option>` +
+          (state.cards || []).map(c => `<option value="${c.id}">${c.name} (Melhor dia ${c.bestDay})</option>`).join('');
+      }
+      const instSel = document.getElementById('tx-card-installments');
+      if (instSel && instSel.options.length === 0) {
+        instSel.innerHTML = Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}">${i + 1}x</option>`).join('');
+      }
+    }
+
+    // O parcelamento no cartão só vale para despesa: com receita ou sem
+    // cartão, o campo de parcelas some. Com cartão escolhido, o parcelamento
+    // avulso do lançamento é escondido — a compra vai para a fatura do cartão.
+    function updateTxCardVisibility() {
+      const cardSel = document.getElementById('tx-card-id');
+      const wrapper = document.getElementById('tx-card-installments-wrapper');
+      if (!cardSel || !wrapper) return;
+      const isExpense = document.getElementById('tx-type')?.value === 'expense';
+      const hasCard = Boolean(cardSel.value);
+      wrapper.classList.toggle('hidden', !(hasCard && isExpense));
+      updateTxCardPreview();
+    }
+
+    function onTxCardChange() {
+      const cardSel = document.getElementById('tx-card-id');
+      const toggleWrapper = document.getElementById('tx-installment-toggle-wrapper');
+      const isEditing = Boolean(document.getElementById('tx-id')?.value);
+      if (cardSel?.value && !isEditing) {
+        setTxConditionMode('single');
+        if (toggleWrapper) toggleWrapper.classList.add('hidden');
+      } else if (!isEditing) {
+        if (toggleWrapper) toggleWrapper.classList.remove('hidden');
+      }
+      updateTxCardVisibility();
+    }
+
+    function updateTxCardPreview() {
+      const preview = document.getElementById('tx-card-preview');
+      if (!preview) return;
+      const cardId = document.getElementById('tx-card-id')?.value || '';
+      const card = (state.cards || []).find(c => c.id === cardId);
+      const isExpense = document.getElementById('tx-type')?.value === 'expense';
+      if (!card || !isExpense) {
+        preview.textContent = 'Escolha a data e o valor para ver a 1ª fatura.';
+        return;
+      }
+      const dateIso = document.getElementById('tx-date')?.value || '';
+      const rawAmount = parseFloat(document.getElementById('tx-amount')?.value) || 0;
+      const count = parseInt(document.getElementById('tx-card-installments')?.value, 10) || 1;
+      if (!dateIso || rawAmount <= 0) {
+        preview.textContent = 'Escolha a data e o valor para ver a 1ª fatura.';
+        return;
+      }
+      const firstInvKey = computeFirstInvoiceMonthKey(dateIso, card);
+      const each = Number((rawAmount / count).toFixed(2));
+      preview.innerHTML = `<strong>${count}x de ${formatBRL(each)}</strong> (Total: ${formatBRL(rawAmount)})<br/>1ª Fatura: <strong>${formatShortMonth(firstInvKey)}</strong> (Venc. dia ${card.dueDay})`;
+    }
+
     function openTransactionModal(editId = null, presetDate = null) {
       populateCategorySelects();
       const form = document.getElementById('transaction-form');
       form.reset();
       document.getElementById('tx-id').value = '';
+      populateTxImportOptions('');
+      const importFilter = document.getElementById('tx-import-filter');
+      if (importFilter) importFilter.value = '';
+      populateTxCardSelect();
+      document.getElementById('tx-card-id').value = '';
+      document.getElementById('tx-import-box').classList.remove('hidden');
+      document.getElementById('tx-card-box').classList.remove('hidden');
 
       const instSel = document.getElementById('tx-installments-count');
       if (instSel && instSel.options.length === 0) {
@@ -2821,6 +3117,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       setTxConditionMode('single');
       document.getElementById('tx-installment-toggle-wrapper').classList.remove('hidden');
       document.getElementById('tx-modal-title').textContent = 'Novo Lançamento';
+      updateTxCardVisibility();
 
       if (editId) {
         const items = getEffectiveMonthItems(currentYear, currentMonth);
@@ -2829,6 +3126,9 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
           document.getElementById('tx-modal-title').textContent = 'Editar Lançamento';
           document.getElementById('tx-id').value = item.id;
           document.getElementById('tx-installment-toggle-wrapper').classList.add('hidden');
+          // Edição não importa nem converte para cartão: mantém o lançamento original.
+          document.getElementById('tx-import-box').classList.add('hidden');
+          document.getElementById('tx-card-box').classList.add('hidden');
           setTxFormType(item.type);
           document.getElementById('tx-desc').value = item.description;
           document.getElementById('tx-amount').value = item.amount;
@@ -2867,6 +3167,36 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         isRecurring: document.getElementById('tx-recurring').checked
       };
 
+      // Despesa com cartão escolhido: vira compra no cartão (fatura), e não
+      // lançamento avulso — nunca os dois. Só vale para lançamento novo.
+      const chosenCardId = document.getElementById('tx-card-id')?.value || '';
+      if (!id && chosenCardId && payload.type === 'expense') {
+        const card = (state.cards || []).find(c => c.id === chosenCardId);
+        if (card) {
+          const cardCount = parseInt(document.getElementById('tx-card-installments')?.value, 10) || 1;
+          addCardPurchase(card, {
+            description: baseDesc,
+            purchaseDate: baseDate,
+            categoryId: payload.categoryId,
+            totalAmount: rawAmount,
+            count: cardCount
+          });
+          selectedCardId = card.id;
+          removePendingInboxAndMarkSeen(inboxIdToRemove);
+          saveState();
+          closeModal('modal-transaction');
+          renderAll();
+          if (selectedCalendarDate) openDayDetailModal(selectedCalendarDate);
+          showToast(
+            inboxIdToRemove
+              ? `Sugestão importada e adicionada à fatura do cartão ${card.name}!`
+              : `Compra adicionada à fatura do cartão ${card.name}!`,
+            'success'
+          );
+          return;
+        }
+      }
+
       if (!id && condMode === 'installment') {
         const count = parseInt(document.getElementById('tx-installments-count').value, 10) || 2;
         const calcMode = document.getElementById('tx-calc-mode').value || 'total';
@@ -2892,7 +3222,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
           });
         }
 
-        if (inboxIdToRemove) state.pendingInbox = (state.pendingInbox || []).filter(i => i.id !== inboxIdToRemove);
+        if (inboxIdToRemove) removePendingInboxAndMarkSeen(inboxIdToRemove);
         saveState();
         closeModal('modal-transaction');
         renderAll();
@@ -2917,12 +3247,12 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         state.transactions.push({ ...payload, id: uid('tx') });
       }
 
-      if (inboxIdToRemove) state.pendingInbox = (state.pendingInbox || []).filter(i => i.id !== inboxIdToRemove);
+      if (inboxIdToRemove) removePendingInboxAndMarkSeen(inboxIdToRemove);
       saveState();
       closeModal('modal-transaction');
       renderAll();
       if (selectedCalendarDate) openDayDetailModal(selectedCalendarDate);
-      showToast('Lançamento salvo com sucesso!', 'success');
+      showToast(inboxIdToRemove ? 'Sugestão importada e lançada com sucesso!' : 'Lançamento salvo com sucesso!', 'success');
     }
 
     function toggleTransactionStatus(id) {
@@ -3191,32 +3521,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       const count = parseInt(document.getElementById('cp-installments').value, 10);
 
       const totalAmount = mode === 'total' ? Number(rawAmount.toFixed(2)) : Number((rawAmount * count).toFixed(2));
-      const baseInstallment = Number((totalAmount / count).toFixed(2));
-      const firstMonthKey = computeFirstInvoiceMonthKey(purchaseDate, card);
-
-      const installments = [];
-      let accumulated = 0;
-      for (let i = 0; i < count; i++) {
-        const amt = i === count - 1 ? Number((totalAmount - accumulated).toFixed(2)) : baseInstallment;
-        accumulated = Number((accumulated + amt).toFixed(2));
-        installments.push({
-          number: i + 1,
-          monthKey: addMonthsToKey(firstMonthKey, i),
-          amount: amt
-        });
-      }
-
-      state.cardPurchases.push({
-        id: uid('cp'),
-        cardId,
-        description,
-        purchaseDate,
-        totalAmount,
-        installmentsCount: count,
-        categoryId,
-        isAdjustment: false,
-        installments
-      });
+      addCardPurchase(card, { description, purchaseDate, categoryId, totalAmount, count });
 
       selectedCardId = cardId;
       saveState();
@@ -3527,8 +3832,16 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
   <script id="mod-calendar">
     /* 7. MÓDULO DE CALENDÁRIO, PREVISÃO DE COBERTURA E NOTAS DIÁRIAS */
     function renderCalendar() {
-      const { dailyMap, firstNegativeDate, lastCoveredDate, finalBalance, hasAnyIncome } = computeDailyCoverage(currentYear, currentMonth);
+      const { dailyMap, firstNegativeDate, lastCoveredDate, finalBalance, hasAnyIncome, openingBalance, anchoredCount, lastAnchoredDate } = computeDailyCoverage(currentYear, currentMonth);
       const monthKey = getMonthKey(currentYear, currentMonth);
+      const anchorNote = anchoredCount > 0
+        ? ` Projeção ancorada em <strong>${anchoredCount} saldo${anchoredCount > 1 ? 's' : ''} de dia registrado${anchoredCount > 1 ? 's' : ''}</strong>${lastAnchoredDate ? ` (último em <strong>${formatDateBR(lastAnchoredDate)}</strong>)` : ''}.`
+        : '';
+      const openingInput = document.getElementById('opening-balance-input');
+      if (openingInput && document.activeElement !== openingInput) {
+        openingInput.value = openingBalance ? openingBalance.toFixed(2) : '';
+        openingInput.placeholder = '0,00';
+      }
       const firstWeekday = new Date(currentYear, currentMonth, 1).getDay();
       const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
 
@@ -3538,13 +3851,13 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
           covBanner.className = 'glass-card rounded-2xl p-5 border-l-4 border-l-rose-500';
           covBanner.innerHTML = `
             <h4 class="text-sm font-bold text-rose-600 dark:text-rose-400">Cobertura de Receitas até ${lastCoveredDate ? formatDateBR(lastCoveredDate) : 'nenhuma data (saldo inicial negativo)'}</h4>
-            <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">A partir de <strong>${formatDateBR(firstNegativeDate)}</strong> o saldo acumulado fica negativo. Saldo final previsto: <strong>${formatBRL(finalBalance)}</strong>.</p>
+            <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">A partir de <strong>${formatDateBR(firstNegativeDate)}</strong> o saldo acumulado fica negativo. Saldo inicial do mês: <strong>${formatBRL(openingBalance)}</strong>. Saldo final previsto: <strong>${formatBRL(finalBalance)}</strong>.${anchorNote}</p>
           `;
         } else {
           covBanner.className = 'glass-card rounded-2xl p-5 border-l-4 border-l-emerald-500';
           covBanner.innerHTML = `
             <h4 class="text-sm font-bold text-emerald-600 dark:text-emerald-400">Receitas Cobrem 100% do Mês (até ${daysInMonth}/${String(currentMonth + 1).padStart(2, '0')}/${currentYear})</h4>
-            <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">${hasAnyIncome ? 'Todas as despesas deste mês estão cobertas pelas receitas nas datas previstas.' : 'Nenhum saldo negativo neste período.'} Saldo acumulado final: <strong>${formatBRL(finalBalance)}</strong>.</p>
+            <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">${hasAnyIncome ? 'Todas as despesas deste mês estão cobertas pelas receitas nas datas previstas.' : 'Nenhum saldo negativo neste período.'} Saldo inicial do mês: <strong>${formatBRL(openingBalance)}</strong>. Saldo acumulado final: <strong>${formatBRL(finalBalance)}</strong>.${anchorNote}</p>
           `;
         }
       }
@@ -3572,6 +3885,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
               <div class="flex items-center justify-between gap-0.5">
                 <span class="text-[11px] sm:text-xs font-bold ${isNeg ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'}">${d}</span>
                 <div class="flex items-center gap-0.5">
+                  ${info.anchored ? '<i data-lucide="anchor" class="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-500" title="Saldo real do dia registrado"></i>' : ''}
                   ${info.items.length > 0 ? `<span class="sm:hidden w-1.5 h-1.5 rounded-full ${isNeg ? 'bg-rose-500' : 'bg-emerald-500'}"></span>` : ''}
                   ${hasNote ? '<i data-lucide="sticky-note" class="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-500"></i>' : ''}
                 </div>
@@ -3584,7 +3898,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                 ${info.income > 0 ? '<span class="px-1 rounded-xs bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[8px] font-bold">+</span>' : ''}
                 ${info.expense > 0 ? '<span class="px-1 rounded-xs bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[8px] font-bold">-</span>' : ''}
               </div>
-              <div class="text-[8px] sm:text-[9px] font-mono truncate pt-0.5 border-t border-slate-200/70 dark:border-slate-800/70 ${isNeg ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-slate-400'}">
+              <div class="text-[8px] sm:text-[9px] font-mono truncate pt-0.5 border-t border-slate-200/70 dark:border-slate-800/70 ${info.anchored ? 'text-amber-600 dark:text-amber-400 font-bold' : isNeg ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-slate-400'}">
                 ${formatBRL(info.balance)}
               </div>
             </div>
@@ -3602,7 +3916,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
           ledger.innerHTML = activeDays.map(d => `
             <div onclick="openDayDetailModal('${d.date}')" class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 cursor-pointer hover:border-indigo-500/50 transition space-y-1.5">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-slate-900 dark:text-white">${formatDateBR(d.date)}</span>
+                <span class="text-xs font-bold text-slate-900 dark:text-white">${formatDateBR(d.date)}${d.anchored ? ' <span class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[9px] font-bold">saldo real do dia</span>' : ''}</span>
                 <span class="text-xs font-mono font-bold ${d.balance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
                   Saldo: ${formatBRL(d.balance)}
                 </span>
@@ -3621,6 +3935,20 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       }
     }
 
+    function saveOpeningBalance(value) {
+      if (!state.openingBalances) state.openingBalances = {};
+      const monthKey = getMonthKey(currentYear, currentMonth);
+      const amount = Number((parseFloat(value) || 0).toFixed(2));
+      if (amount > 0) {
+        state.openingBalances[monthKey] = amount;
+      } else {
+        delete state.openingBalances[monthKey];
+      }
+      saveState();
+      renderAll();
+      showToast('Saldo inicial do mês atualizado!', 'success');
+    }
+
     function openDayDetailModal(isoDate) {
       selectedCalendarDate = isoDate;
       const [y, m] = isoDate.split('-').map(Number);
@@ -3629,6 +3957,17 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
 
       document.getElementById('day-modal-title').textContent = `Movimentações em ${formatDateBR(isoDate)}`;
       document.getElementById('day-modal-balance-info').textContent = `Saldo acumulado previsto nesta data: ${formatBRL(info.balance)}`;
+
+      // Editor de saldo real do fim do dia: mostra o previsto e o registrado (se houver).
+      const recordedDayBalance = state.dayBalances?.[isoDate];
+      const dayBalanceInput = document.getElementById('day-balance-input');
+      if (dayBalanceInput) dayBalanceInput.value = (typeof recordedDayBalance === 'number') ? recordedDayBalance.toFixed(2) : '';
+      const dayBalanceInfo = document.getElementById('day-balance-info');
+      if (dayBalanceInfo) {
+        dayBalanceInfo.textContent = (typeof recordedDayBalance === 'number')
+          ? `Saldo previsto: ${formatBRL(info.balance)} • Saldo real registrado: ${formatBRL(recordedDayBalance)} — a projeção dos dias seguintes parte deste valor.`
+          : `Saldo previsto: ${formatBRL(info.balance)}. Nenhum saldo real registrado — informe o saldo que você tinha no fim deste dia e a projeção dos dias seguintes passa a partir dele.`;
+      }
 
       const addBtn = document.getElementById('day-modal-add-btn');
       addBtn.onclick = () => openTransactionModal(null, isoDate);
@@ -3682,6 +4021,38 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       saveState();
       renderCalendar();
       showToast('Nota salva na data!', 'success');
+    }
+
+    // Saldo real no fim do dia: vira âncora da projeção (computeDailyCoverage).
+    // Aceita zero e valores negativos — o saldo real pode estar zerado ou no
+    // vermelho. Sem valor registrado, a projeção usa o saldo calculado.
+    function saveDayBalance() {
+      if (!selectedCalendarDate) return;
+      const raw = document.getElementById('day-balance-input').value;
+      const amount = Number(parseFloat(raw));
+      if (raw === '' || !Number.isFinite(amount)) {
+        showToast('Informe o saldo do fim do dia para salvar.', 'warning');
+        return;
+      }
+      if (!state.dayBalances) state.dayBalances = {};
+      state.dayBalances[selectedCalendarDate] = Number(amount.toFixed(2));
+      saveState();
+      renderAll();
+      openDayDetailModal(selectedCalendarDate);
+      showToast(`Saldo do dia ${formatDateBR(selectedCalendarDate)} registrado!`, 'success');
+    }
+
+    function clearDayBalance() {
+      if (!selectedCalendarDate) return;
+      if (!state.dayBalances?.[selectedCalendarDate]) {
+        showToast('Nenhum saldo registrado neste dia.', 'info');
+        return;
+      }
+      delete state.dayBalances[selectedCalendarDate];
+      saveState();
+      renderAll();
+      openDayDetailModal(selectedCalendarDate);
+      showToast('Saldo do dia removido — a projeção voltou ao valor calculado.', 'info');
     }
   </script>
 
@@ -3865,7 +4236,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         }
       });
 
-      return { categories, cards, transactions, cardPurchases, notes, paidInvoices, receivables: [], pendingInbox: [], inboxSeenIds: [], receivablesSeeded: false };
+      return { categories, cards, transactions, cardPurchases, notes, paidInvoices, receivables: [], pendingInbox: [], inboxSeenIds: [], receivablesSeeded: false, openingBalances: {}, dayBalances: {} };
     }
 
     function exportDataJSON() {
@@ -3919,7 +4290,9 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
               receivables: imported.receivables || [],
               pendingInbox: imported.pendingInbox || [],
               inboxSeenIds: imported.inboxSeenIds || [],
-              receivablesSeeded: Boolean(imported.receivablesSeeded)
+              receivablesSeeded: Boolean(imported.receivablesSeeded),
+              openingBalances: imported.openingBalances || {},
+              dayBalances: imported.dayBalances || {}
             };
           } else {
             throw new Error('Formato inválido');
@@ -4384,16 +4757,18 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     function openTransactionModalFromInbox(item) {
       openTransactionModal();
       pendingInboxIdBeingEdited = item.id;
-      setTxFormType(item.kind === 'income' ? 'income' : 'expense');
-      setTxConditionMode('single');
-      document.getElementById('tx-desc').value = item.description || '';
-      document.getElementById('tx-amount').value = (Number(item.amount) > 0) ? item.amount : '';
-      document.getElementById('tx-date').value = item.date || todayIso();
       const type = item.kind === 'income' ? 'income' : 'expense';
-      document.getElementById('tx-category').value = item.categoryId || resolveCategoryIdByName(item.categoryName, type);
-      document.getElementById('tx-payment').value = item.paymentMethod || 'PIX';
-      document.getElementById('tx-status').value = 'paid';
-      document.getElementById('tx-recurring').checked = false;
+      prefillTxForm({
+        type,
+        description: item.description,
+        amount: item.amount,
+        date: item.date,
+        categoryId: item.categoryId,
+        categoryName: item.categoryName,
+        paymentMethod: item.paymentMethod,
+        status: 'paid',
+        isRecurring: false
+      });
       document.getElementById('tx-modal-title').textContent = 'Confirmar sugestão — editar antes de lançar';
     }
 
