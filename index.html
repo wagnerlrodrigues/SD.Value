@@ -1784,7 +1784,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         info: 'bg-slate-800 text-slate-100 border-slate-600/50'
       };
       const toast = document.createElement('div');
-      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.className = `pointer-events-none px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
       toast.textContent = message;
       container.appendChild(toast);
       setTimeout(() => {
@@ -1846,6 +1846,27 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       };
     }
 
+    // Remove chaves invalidas de paidInvoices gravadas pelo bug antigo de
+    // pagar fatura fora da tela de Cartoes: o id do item da fatura e
+    // "inv_<cardId>_<YYYY-MM>" e os cardIds contem "_" (ex.: card_3), mas o
+    // codigo quebrava o id no primeiro "_" e gravava chaves como "card_3"
+    // ou "card_1796849175496" — a fatura nunca mudava de status e o clique
+    // parecia nao acontecer. Chave valida sempre termina em "_YYYY-MM".
+    function cleanupPaidInvoices() {
+      if (!state || typeof state.paidInvoices !== 'object' || state.paidInvoices === null) {
+        if (state) state.paidInvoices = {};
+        return false;
+      }
+      let changed = false;
+      Object.keys(state.paidInvoices).forEach(key => {
+        if (!/_\d{4}-\d{2}$/.test(key)) {
+          delete state.paidInvoices[key];
+          changed = true;
+        }
+      });
+      return changed;
+    }
+
     function ensureReceivablesSeed() {
       if (!state) return false;
       if (!Array.isArray(state.receivables)) state.receivables = [];
@@ -1853,7 +1874,8 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       if (!Array.isArray(state.inboxSeenIds)) state.inboxSeenIds = [];
       if (typeof state.openingBalances !== 'object' || state.openingBalances === null) state.openingBalances = {};
       if (typeof state.dayBalances !== 'object' || state.dayBalances === null) state.dayBalances = {};
-      if (state.receivablesSeeded) return false;
+      const cleanedPaidInvoices = cleanupPaidInvoices();
+      if (state.receivablesSeeded) return cleanedPaidInvoices;
       state.receivablesSeeded = true;
       const already = state.receivables.some(r =>
         (r.source || '') === 'bamaq' || (r.description || '').includes('Grupo 9001'));
@@ -2793,15 +2815,20 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                 </span>
               </div>
               <div class="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-slate-800/70">
-                <button onclick="toggleTransactionStatus('${item.id}')" class="px-3 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
-                  <span class="w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
-                  ${isPaid ? (item.type === 'income' ? 'Recebido' : 'Pago') : 'Em Aberto'}
-                </button>
+                ${item.isBalanceAdjustment
+                  ? `<span title="Ajuste automático da âncora do calendário" class="px-3 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
+                      <span class="w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+                      ${isPaid ? (item.type === 'income' ? 'Recebido' : 'Pago') : 'Em Aberto'}
+                    </span>`
+                  : `<button onclick="toggleTransactionStatus('${item.id}')" class="px-3 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
+                      <span class="w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+                      ${isPaid ? (item.type === 'income' ? 'Recebido' : 'Pago') : 'Em Aberto'}
+                    </button>`}
                 ${
                   item.isBalanceAdjustment
                     ? `<button onclick="switchTab('calendar')" class="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold">Ver Âncora</button>`
                     : item.isCardInvoice
-                    ? `<button onclick="selectedCardId='${item.cardId}'; switchTab('cards')" class="px-3 py-1.5 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-xs font-semibold">Ver Fatura</button>`
+                    ? `<button onclick="openCardInvoiceModal('${item.cardId}')" class="px-3 py-1.5 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-xs font-semibold">Ver / Pagar Fatura</button>`
                     : `<div class="flex items-center gap-1.5">
                         <button onclick="openQuickValueModal('${item.id}')" class="p-2 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300" title="Alterar Valor"><i data-lucide="dollar-sign" class="w-3.5 h-3.5"></i></button>
                         <button onclick="openTransactionModal('${item.id}')" class="p-2 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300" title="Editar"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
@@ -2822,10 +2849,15 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         return `
           <tr class="hover:bg-slate-100/70 dark:hover:bg-slate-800/40 transition">
             <td class="py-3 px-4">
-              <button onclick="toggleTransactionStatus('${item.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
-                <span class="w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
-                ${isPaid ? (item.type === 'income' ? 'Recebido' : 'Pago') : 'Em Aberto'}
-              </button>
+              ${item.isBalanceAdjustment
+                ? `<span title="Ajuste automático da âncora do calendário" class="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold items-center gap-1.5 ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
+                    <span class="w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+                    ${isPaid ? (item.type === 'income' ? 'Recebido' : 'Pago') : 'Em Aberto'}
+                  </span>`
+                : `<button onclick="toggleTransactionStatus('${item.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
+                    <span class="w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+                    ${isPaid ? (item.type === 'income' ? 'Recebido' : 'Pago') : 'Em Aberto'}
+                  </button>`}
             </td>
             <td class="py-3 px-4 text-xs font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">${formatDateBR(item.date)}</td>
             <td class="py-3 px-4">
@@ -2852,7 +2884,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                 item.isBalanceAdjustment
                   ? `<button onclick="switchTab('calendar')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-500/25">Ver Âncora</button>`
                   : item.isCardInvoice
-                  ? `<button onclick="selectedCardId='${item.cardId}'; switchTab('cards')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-500/25">Ver Fatura</button>`
+                  ? `<button onclick="openCardInvoiceModal('${item.cardId}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-500/25">Ver / Pagar Fatura</button>`
                   : `
                   <div class="inline-flex items-center gap-1">
                     <button onclick="openQuickValueModal('${item.id}')" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title="Atualizar Valor Rápido">
@@ -3333,36 +3365,67 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       showToast(inboxIdToRemove ? 'Sugestão importada e lançada com sucesso!' : 'Lançamento salvo com sucesso!', 'success');
     }
 
+    // Id do item virtual da fatura: "inv_<cardId>_<YYYY-MM>". O cardId pode
+    // conter "_" (ex.: card_3, card_1796849175496_d36cyx), entao o mes e
+    // sempre os ultimos 7 caracteres e o cardId e todo o meio — quebrar com
+    // split('_') gravava a chave errada e o clique em "pagar" nao fazia nada
+    // visivel em Lancamentos, Dashboard e Calendario.
+    function parseInvoiceItemId(id) {
+      const rest = String(id).slice('inv_'.length);
+      const monthKey = rest.slice(-7);
+      const cardId = rest.slice(0, -8);
+      if (!cardId || !/^\d{4}-\d{2}$/.test(monthKey)) return null;
+      return { cardId, monthKey };
+    }
+
     function toggleTransactionStatus(id) {
       if (id.startsWith('adj_')) {
         showToast('O ajuste de saldo é automático: edite ou remova a âncora no Calendário.', 'info');
         return;
       }
+      let toastMessage = null;
       if (id.startsWith('inv_')) {
-        const [, cardId, monthKey] = id.split('_');
-        const key = `${cardId}_${monthKey}`;
+        const parsed = parseInvoiceItemId(id);
+        if (!parsed) {
+          showToast('Não consegui identificar esta fatura para dar baixa.', 'error');
+          return;
+        }
+        if (!state.paidInvoices) state.paidInvoices = {};
+        const key = `${parsed.cardId}_${parsed.monthKey}`;
         state.paidInvoices[key] = !state.paidInvoices[key];
+        toastMessage = state.paidInvoices[key] ? 'Fatura marcada como paga! Limite liberado.' : 'Fatura reaberta.';
       } else if (id.startsWith('rec_')) {
         const items = getEffectiveMonthItems(currentYear, currentMonth);
         const item = items.find(i => i.id === id);
-        if (item) {
-          state.transactions.push({
-            ...item,
-            id: uid('tx'),
-            recurringParentId: item.sourceTxId,
-            isRecurring: false,
-            isVirtualRecurring: false,
-            status: 'paid'
-          });
+        if (!item) {
+          showToast('Lançamento recorrente não encontrado neste mês.', 'error');
+          return;
         }
+        state.transactions.push({
+          ...item,
+          id: uid('tx'),
+          recurringParentId: item.sourceTxId,
+          isRecurring: false,
+          isVirtualRecurring: false,
+          status: 'paid'
+        });
+        toastMessage = item.type === 'income' ? 'Receita recorrente marcada como recebida!' : 'Despesa recorrente marcada como paga!';
       } else {
         const tx = state.transactions.find(t => t.id === id);
-        if (tx) tx.status = tx.status === 'paid' ? 'pending' : 'paid';
+        if (!tx) {
+          showToast('Lançamento não encontrado para dar baixa.', 'error');
+          return;
+        }
+        tx.status = tx.status === 'paid' ? 'pending' : 'paid';
+        toastMessage = tx.status === 'paid'
+          ? (tx.type === 'income' ? 'Receita marcada como recebida!' : 'Despesa marcada como paga!')
+          : (tx.type === 'income' ? 'Receita reaberta.' : 'Despesa reaberta.');
       }
 
       saveState();
       renderAll();
       if (selectedCalendarDate) openDayDetailModal(selectedCalendarDate);
+      if (toastMessage) showToast(toastMessage, 'success');
     }
 
     function deleteTransaction(id) {
@@ -3848,6 +3911,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     }
 
     function togglePayInvoice(cardId, monthKey) {
+      if (!state.paidInvoices) state.paidInvoices = {};
       const key = `${cardId}_${monthKey}`;
       state.paidInvoices[key] = !state.paidInvoices[key];
       saveState();
@@ -4082,9 +4146,11 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                 <span class="text-xs font-mono font-bold mr-1 ${item.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
                   ${formatBRL(item.amount)}
                 </span>
-                <button onclick="toggleTransactionStatus('${item.id}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
-                  ${isPaid ? 'Pago' : 'Pagar'}
-                </button>
+                ${item.isBalanceAdjustment
+                  ? `<span title="Ajuste automático da âncora do calendário" class="px-2 py-1 rounded-lg text-[10px] font-semibold ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">${isPaid ? 'Pago' : 'Em Aberto'}</span>`
+                  : `<button onclick="toggleTransactionStatus('${item.id}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
+                      ${isPaid ? 'Pago' : 'Pagar'}
+                    </button>`}
                 ${
                   !item.isCardInvoice && !item.isBalanceAdjustment
                     ? `<button onclick="openQuickValueModal('${item.id}')" class="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Alterar Valor"><i data-lucide="dollar-sign" class="w-3.5 h-3.5"></i></button>
@@ -5133,9 +5199,9 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         .sort((a, b) => a.date.localeCompare(b.date));
       if (bills.length) {
         sections.push(`<p class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-2">Contas do mês vencendo em 7 dias (${bills.length})</p>` + bills.slice(0, 10).map(item => `
-          <button onclick="closeModal('modal-notifications'); switchTab('transactions')" class="w-full text-left p-3 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800/60 transition">
+          <button onclick="closeModal('modal-notifications'); ${item.isCardInvoice ? `openCardInvoiceModal('${item.cardId}')` : `switchTab('transactions')`}" class="w-full text-left p-3 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800/60 transition">
             <p class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(item.description)}</p>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${formatDateBR(item.date)} • ${formatBRL(item.amount)}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${formatDateBR(item.date)} • ${formatBRL(item.amount)} • ${item.isCardInvoice ? 'Toque para ver / pagar a fatura' : 'Toque para dar baixa em Lançamentos'}</p>
           </button>`).join(''));
       }
 
@@ -5353,9 +5419,11 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
             return `
               <div class="flex items-center justify-between p-3 rounded-xl bg-slate-100/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80">
                 <div class="flex items-center gap-3 min-w-0">
-                  <button onclick="toggleTransactionStatus('${item.id}')" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${isPaid ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-400 dark:border-slate-600 hover:border-emerald-500'}" title="Alternar Pago/Pendente">
-                    ${isPaid ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
-                  </button>
+                  ${item.isBalanceAdjustment
+                    ? `<span title="Ajuste automático da âncora do calendário" class="w-6 h-6 rounded-md border flex items-center justify-center shrink-0 ${isPaid ? 'bg-amber-500/20 border-amber-500/50 text-amber-600 dark:text-amber-400' : 'border-amber-500/50 text-amber-600 dark:text-amber-400'}"><i data-lucide="anchor" class="w-3.5 h-3.5"></i></span>`
+                    : `<button onclick="toggleTransactionStatus('${item.id}')" class="w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition ${isPaid ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-400 dark:border-slate-600 hover:border-emerald-500'}" title="${isPaid ? 'Reabrir' : (item.type === 'income' ? 'Marcar como recebido' : 'Marcar como pago')}">
+                        ${isPaid ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}
+                      </button>`}
                   <div class="min-w-0">
                     <p class="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate ${isPaid ? 'line-through opacity-60' : ''}">${item.description}</p>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400">${formatDateBR(item.date)} • ${item.paymentMethod}</p>
@@ -5381,7 +5449,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
             const isPaid = Boolean(state.paidInvoices?.[`${c.id}_${mKey}`]);
             const pct = c.creditLimit > 0 ? Math.min(100, Math.round((inv / c.creditLimit) * 100)) : 0;
             return `
-              <div class="p-3.5 rounded-xl bg-slate-100/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 space-y-2">
+              <div onclick="openCardInvoiceModal('${c.id}')" title="Ver / pagar fatura" class="p-3.5 rounded-xl bg-slate-100/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 space-y-2 cursor-pointer hover:border-indigo-500/60 transition">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
                     <span class="w-3 h-3 rounded-full" style="background:${c.colorHex || '#8A05BE'}"></span>
@@ -5390,7 +5458,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                   </div>
                   <div class="flex items-center gap-2">
                     <span class="text-xs font-mono font-bold text-slate-900 dark:text-white">${formatBRL(inv)}</span>
-                    ${inv > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">${isPaid ? 'Paga' : 'Aberta'}</span>` : ''}
+                    ${inv > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${isPaid ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}">${isPaid ? 'Paga ✓' : 'Pagar →'}</span>` : ''}
                   </div>
                 </div>
                 <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
