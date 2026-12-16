@@ -393,7 +393,7 @@
               </div>
             </div>
             <div id="kpi-projected-balance" class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-300 tracking-tight">R$ 0,00</div>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Projeção final do mês</p>
+            <p id="kpi-projected-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Projeção final do mês</p>
           </div>
         </div>
 
@@ -506,6 +506,7 @@
               <option value="Boleto">Boleto</option>
               <option value="Fatura de Cartão">Fatura de Cartão</option>
               <option value="Débito/Dinheiro">Débito / Dinheiro</option>
+              <option value="Ajuste de saldo">Ajuste de saldo (âncora)</option>
             </select>
             <div class="relative flex-1 sm:w-52">
               <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
@@ -2575,6 +2576,70 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         }
       });
 
+      // Ajuste de saldo das âncoras do calendário (state.dayBalances).
+      // A âncora é um SALDO (estoque), não uma receita (fluxo): o que entra
+      // nos lançamentos é só a DIFERENÇA entre o saldo real registrado e o
+      // saldo que os lançamentos já explicavam até aquele dia (saldo do
+      // dia 01 + receitas - despesas, incluindo faturas e recorrências,
+      // e partindo da âncora anterior quando há mais de uma no mês).
+      // Diferença positiva = entrada não lançada -> receita de ajuste.
+      // Diferença negativa = saída não lançada -> despesa de ajuste
+      // (receita negativa distorceria os totais de receitas).
+      // O ajuste é GERADO a cada cálculo, não gravado como lançamento:
+      // se o usuário lançar depois a receita/despesa que faltava, ou
+      // editar/remover a âncora, o ajuste encolhe, muda ou some sozinho,
+      // sem duplicar valor. Assim o saldo geral (dashboard) e o saldo
+      // final do calendário passam a bater.
+      const openingBalance = Number(state.openingBalances?.[monthKey] || 0);
+      let runningBalance = Number(openingBalance.toFixed(2));
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const adjustmentCategoryId = (type) => {
+        const preferredId = type === 'income' ? 'cat_extras' : 'cat_outros';
+        const preferredName = type === 'income' ? 'Outras Receitas' : 'Outros Gastos';
+        const cats = state.categories || [];
+        const cat = cats.find(c => c.id === preferredId)
+          || cats.find(c => c.name === preferredName)
+          || cats.find(c => c.type === type);
+        return cat ? cat.id : preferredId;
+      };
+      const today = (typeof todayIso === 'function') ? todayIso() : '9999-12-31';
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${monthKey}-${String(d).padStart(2, '0')}`;
+        const dayNet = items
+          .filter(i => i.date === iso)
+          .reduce((s, i) => s + (i.type === 'income' ? Number(i.amount) : -Number(i.amount)), 0);
+        runningBalance = Number((runningBalance + dayNet).toFixed(2));
+
+        const recordedDayBalance = state.dayBalances?.[iso];
+        if (typeof recordedDayBalance !== 'number' || !Number.isFinite(recordedDayBalance)) continue;
+
+        const anchoredBalance = Number(recordedDayBalance.toFixed(2));
+        const difference = Number((anchoredBalance - runningBalance).toFixed(2));
+        if (Math.abs(difference) >= 0.01) {
+          const type = difference > 0 ? 'income' : 'expense';
+          items.push({
+            id: `adj_${iso}`,
+            type,
+            description: 'Ajuste de saldo (âncora do calendário)',
+            amount: Math.abs(difference),
+            date: iso,
+            categoryId: adjustmentCategoryId(type),
+            paymentMethod: 'Ajuste de saldo',
+            // Âncora de hoje ou passada já aconteceu; âncora futura ainda
+            // não entrou no caixa, então fica em aberto até a data.
+            status: iso <= today ? 'paid' : 'pending',
+            isVirtualRecurring: false,
+            isCardInvoice: false,
+            isBalanceAdjustment: true,
+            anchoredBalance,
+            projectedBalanceBeforeAdjustment: runningBalance,
+            adjustmentAmount: difference
+          });
+        }
+        runningBalance = anchoredBalance;
+      }
+
       return items.sort((a, b) => a.date.localeCompare(b.date));
     }
 
@@ -2630,7 +2695,9 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         }
       }
 
-      return { items, dailyMap, firstNegativeDate, lastCoveredDate, finalBalance: runningBalance, hasAnyIncome, openingBalance, anchoredCount, lastAnchoredDate };
+      const balanceAdjustments = items.filter(i => i.isBalanceAdjustment);
+      const adjustmentNet = Number(balanceAdjustments.reduce((s, i) => s + Number(i.adjustmentAmount || 0), 0).toFixed(2));
+      return { items, dailyMap, firstNegativeDate, lastCoveredDate, finalBalance: runningBalance, hasAnyIncome, openingBalance, anchoredCount, lastAnchoredDate, balanceAdjustments, adjustmentNet };
     }
   </script>
 
@@ -2711,6 +2778,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                     <span class="font-bold text-slate-900 dark:text-white text-sm truncate">${item.description}</span>
                     ${item.installmentTotal > 1 ? `<span class="px-1.5 py-0.5 rounded-sm bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">${item.installmentNumber}/${item.installmentTotal}</span>` : ''}
                     ${item.isRecurring || item.isVirtualRecurring ? '<span class="px-1.5 py-0.5 rounded-sm bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-[10px] font-semibold">Recorrente</span>' : ''}
+                    ${item.isBalanceAdjustment ? '<span class="px-1.5 py-0.5 rounded-sm bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">Âncora</span>' : ''}
                   </div>
                   <div class="flex items-center gap-2 mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     <span class="font-mono">${formatDateBR(item.date)}</span>
@@ -2730,7 +2798,9 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                   ${isPaid ? (item.type === 'income' ? 'Recebido' : 'Pago') : 'Em Aberto'}
                 </button>
                 ${
-                  item.isCardInvoice
+                  item.isBalanceAdjustment
+                    ? `<button onclick="switchTab('calendar')" class="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold">Ver Âncora</button>`
+                    : item.isCardInvoice
                     ? `<button onclick="selectedCardId='${item.cardId}'; switchTab('cards')" class="px-3 py-1.5 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-xs font-semibold">Ver Fatura</button>`
                     : `<div class="flex items-center gap-1.5">
                         <button onclick="openQuickValueModal('${item.id}')" class="p-2 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300" title="Alterar Valor"><i data-lucide="dollar-sign" class="w-3.5 h-3.5"></i></button>
@@ -2764,6 +2834,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                 ${item.installmentTotal > 1 ? `<span class="px-1.5 py-0.5 rounded-sm bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">Parcela ${item.installmentNumber}/${item.installmentTotal}</span>` : ''}
                 ${item.isRecurring || item.isVirtualRecurring ? '<span class="px-1.5 py-0.5 rounded-sm bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-[10px] font-semibold">Recorrente</span>' : ''}
                 ${item.isCardInvoice ? '<span class="px-1.5 py-0.5 rounded-sm bg-purple-500/15 text-purple-600 dark:text-purple-300 text-[10px] font-semibold">Fatura</span>' : ''}
+                ${item.isBalanceAdjustment ? '<span class="px-1.5 py-0.5 rounded-sm bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">Âncora</span>' : ''}
               </div>
             </td>
             <td class="py-3 px-4">
@@ -2778,7 +2849,9 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
             </td>
             <td class="py-3 px-4 text-right whitespace-nowrap">
               ${
-                item.isCardInvoice
+                item.isBalanceAdjustment
+                  ? `<button onclick="switchTab('calendar')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-500/25">Ver Âncora</button>`
+                  : item.isCardInvoice
                   ? `<button onclick="selectedCardId='${item.cardId}'; switchTab('cards')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-500/25">Ver Fatura</button>`
                   : `
                   <div class="inline-flex items-center gap-1">
@@ -3094,6 +3167,11 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     }
 
     function openTransactionModal(editId = null, presetDate = null) {
+      if (editId && String(editId).startsWith('adj_')) {
+        showToast('O ajuste de saldo é automático: edite ou remova a âncora no Calendário.', 'info');
+        switchTab('calendar');
+        return;
+      }
       populateCategorySelects();
       const form = document.getElementById('transaction-form');
       form.reset();
@@ -3122,7 +3200,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       if (editId) {
         const items = getEffectiveMonthItems(currentYear, currentMonth);
         const item = items.find(i => i.id === editId) || state.transactions.find(t => t.id === editId);
-        if (item && !item.isCardInvoice) {
+        if (item && !item.isCardInvoice && !item.isBalanceAdjustment) {
           document.getElementById('tx-modal-title').textContent = 'Editar Lançamento';
           document.getElementById('tx-id').value = item.id;
           document.getElementById('tx-installment-toggle-wrapper').classList.add('hidden');
@@ -3256,6 +3334,10 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     }
 
     function toggleTransactionStatus(id) {
+      if (id.startsWith('adj_')) {
+        showToast('O ajuste de saldo é automático: edite ou remova a âncora no Calendário.', 'info');
+        return;
+      }
       if (id.startsWith('inv_')) {
         const [, cardId, monthKey] = id.split('_');
         const key = `${cardId}_${monthKey}`;
@@ -3284,6 +3366,10 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     }
 
     function deleteTransaction(id) {
+      if (id.startsWith('adj_')) {
+        showToast('O ajuste de saldo é automático: remova a âncora no Calendário para ele sair.', 'info');
+        return;
+      }
       if (id.startsWith('rec_')) {
         const items = getEffectiveMonthItems(currentYear, currentMonth);
         const item = items.find(i => i.id === id);
@@ -3302,7 +3388,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     function openQuickValueModal(id) {
       const items = getEffectiveMonthItems(currentYear, currentMonth);
       const item = items.find(i => i.id === id) || state.transactions.find(t => t.id === id);
-      if (!item || item.isCardInvoice) return;
+      if (!item || item.isCardInvoice || item.isBalanceAdjustment) return;
       document.getElementById('qv-id').value = item.id;
       document.getElementById('qv-desc').textContent = `${item.description} (${formatDateBR(item.date)})`;
       document.getElementById('qv-amount').value = item.amount;
@@ -3832,10 +3918,13 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
   <script id="mod-calendar">
     /* 7. MÓDULO DE CALENDÁRIO, PREVISÃO DE COBERTURA E NOTAS DIÁRIAS */
     function renderCalendar() {
-      const { dailyMap, firstNegativeDate, lastCoveredDate, finalBalance, hasAnyIncome, openingBalance, anchoredCount, lastAnchoredDate } = computeDailyCoverage(currentYear, currentMonth);
+      const { dailyMap, firstNegativeDate, lastCoveredDate, finalBalance, hasAnyIncome, openingBalance, anchoredCount, lastAnchoredDate, balanceAdjustments, adjustmentNet } = computeDailyCoverage(currentYear, currentMonth);
       const monthKey = getMonthKey(currentYear, currentMonth);
       const anchorNote = anchoredCount > 0
         ? ` Projeção ancorada em <strong>${anchoredCount} saldo${anchoredCount > 1 ? 's' : ''} de dia registrado${anchoredCount > 1 ? 's' : ''}</strong>${lastAnchoredDate ? ` (último em <strong>${formatDateBR(lastAnchoredDate)}</strong>)` : ''}.`
+          + (balanceAdjustments.length > 0
+            ? ` A diferença para os lançamentos entrou como <strong>ajuste de saldo</strong> nos lançamentos (líquido de <strong>${adjustmentNet >= 0 ? '+' : '-'}${formatBRL(Math.abs(adjustmentNet))}</strong>), para o saldo geral bater com o saldo real.`
+            : ' Sem diferença para os lançamentos — nenhum ajuste foi necessário.')
         : '';
       const openingInput = document.getElementById('opening-balance-input');
       if (openingInput && document.activeElement !== openingInput) {
@@ -3909,7 +3998,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
 
       const ledger = document.getElementById('chronological-ledger');
       if (ledger) {
-        const activeDays = Object.values(dailyMap).filter(d => d.items.length > 0 || (state.notes?.[d.date] || '').trim());
+        const activeDays = Object.values(dailyMap).filter(d => d.items.length > 0 || d.anchored || (state.notes?.[d.date] || '').trim());
         if (activeDays.length === 0) {
           ledger.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-8">Nenhum evento ou nota neste mês.</p>`;
         } else {
@@ -3964,9 +4053,14 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       if (dayBalanceInput) dayBalanceInput.value = (typeof recordedDayBalance === 'number') ? recordedDayBalance.toFixed(2) : '';
       const dayBalanceInfo = document.getElementById('day-balance-info');
       if (dayBalanceInfo) {
-        dayBalanceInfo.textContent = (typeof recordedDayBalance === 'number')
-          ? `Saldo previsto: ${formatBRL(info.balance)} • Saldo real registrado: ${formatBRL(recordedDayBalance)} — a projeção dos dias seguintes parte deste valor.`
-          : `Saldo previsto: ${formatBRL(info.balance)}. Nenhum saldo real registrado — informe o saldo que você tinha no fim deste dia e a projeção dos dias seguintes passa a partir dele.`;
+        const adjustment = (info.items || []).find(i => i.isBalanceAdjustment);
+        if (typeof recordedDayBalance === 'number' && adjustment) {
+          dayBalanceInfo.textContent = `Saldo previsto pelos lançamentos: ${formatBRL(adjustment.projectedBalanceBeforeAdjustment)} • Saldo real registrado: ${formatBRL(recordedDayBalance)} • Diferença de ${formatBRL(Math.abs(adjustment.adjustmentAmount))} lançada como ${adjustment.type === 'income' ? 'receita' : 'despesa'} de ajuste, para o saldo geral bater com o real. Se você lançar depois o que faltava, o ajuste encolhe ou some sozinho.`;
+        } else if (typeof recordedDayBalance === 'number') {
+          dayBalanceInfo.textContent = `Saldo previsto: ${formatBRL(info.balance)} • Saldo real registrado: ${formatBRL(recordedDayBalance)} — sem diferença para os lançamentos, nenhum ajuste foi necessário. A projeção dos dias seguintes parte deste valor.`;
+        } else {
+          dayBalanceInfo.textContent = `Saldo previsto: ${formatBRL(info.balance)}. Nenhum saldo real registrado — informe o saldo que você tinha no fim deste dia: a projeção passa a partir dele e a diferença para os lançamentos entra como ajuste de saldo (receita se faltou entrada, despesa se faltou saída).`;
+        }
       }
 
       const addBtn = document.getElementById('day-modal-add-btn');
@@ -3992,7 +4086,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                   ${isPaid ? 'Pago' : 'Pagar'}
                 </button>
                 ${
-                  !item.isCardInvoice
+                  !item.isCardInvoice && !item.isBalanceAdjustment
                     ? `<button onclick="openQuickValueModal('${item.id}')" class="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Alterar Valor"><i data-lucide="dollar-sign" class="w-3.5 h-3.5"></i></button>
                        <button onclick="openTransactionModal('${item.id}')" class="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Editar"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
                        <button onclick="deleteTransaction('${item.id}')" class="p-1 rounded-lg hover:bg-rose-500/20 text-rose-600 dark:text-rose-400" title="Excluir"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`
@@ -4039,12 +4133,20 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       saveState();
       renderAll();
       openDayDetailModal(selectedCalendarDate);
-      showToast(`Saldo do dia ${formatDateBR(selectedCalendarDate)} registrado!`, 'success');
+      const [adjYear, adjMonth] = selectedCalendarDate.split('-').map(Number);
+      const adjustment = getEffectiveMonthItems(adjYear, adjMonth - 1)
+        .find(i => i.isBalanceAdjustment && i.date === selectedCalendarDate);
+      showToast(
+        adjustment
+          ? `Saldo registrado! Diferença de ${formatBRL(adjustment.amount)} lançada como ${adjustment.type === 'income' ? 'receita' : 'despesa'} de ajuste.`
+          : `Saldo do dia ${formatDateBR(selectedCalendarDate)} registrado — sem diferença para ajustar!`,
+        'success'
+      );
     }
 
     function clearDayBalance() {
       if (!selectedCalendarDate) return;
-      if (!state.dayBalances?.[selectedCalendarDate]) {
+      if (typeof state.dayBalances?.[selectedCalendarDate] !== 'number') {
         showToast('Nenhum saldo registrado neste dia.', 'info');
         return;
       }
@@ -4052,7 +4154,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       saveState();
       renderAll();
       openDayDetailModal(selectedCalendarDate);
-      showToast('Saldo do dia removido — a projeção voltou ao valor calculado.', 'info');
+      showToast('Saldo do dia removido — o ajuste de saldo saiu e a projeção voltou ao valor calculado.', 'info');
     }
   </script>
 
@@ -4250,7 +4352,14 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
 
     function exportDataCSV() {
       const headers = ['ID', 'Tipo', 'Data', 'Descricao', 'Categoria', 'Pagamento', 'Status', 'Valor'];
-      const rows = state.transactions.map(t => {
+      const adjustmentMonths = [...new Set(Object.keys(state.dayBalances || {}).map(d => d.slice(0, 7)))];
+      const adjustments = adjustmentMonths.flatMap(monthKey => {
+        const [y, m] = monthKey.split('-').map(Number);
+        return getEffectiveMonthItems(y, m - 1).filter(i => i.isBalanceAdjustment);
+      });
+      const rows = [...state.transactions, ...adjustments]
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+        .map(t => {
         const cat = state.categories.find(c => c.id === t.categoryId)?.name || 'Outros';
         return [t.id, t.type, t.date, `"${t.description.replace(/"/g, '""')}"`, `"${cat}"`, t.paymentMethod, t.status, t.amount].join(',');
       });
@@ -5020,7 +5129,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       in7.setDate(in7.getDate() + 7);
       const in7Iso = msToIsoDateBR(in7.getTime());
       const bills = getEffectiveMonthItems(currentYear, currentMonth)
-        .filter(i => i.type === 'expense' && i.status !== 'paid' && i.date >= today && i.date <= in7Iso)
+        .filter(i => i.type === 'expense' && !i.isBalanceAdjustment && i.status !== 'paid' && i.date >= today && i.date <= in7Iso)
         .sort((a, b) => a.date.localeCompare(b.date));
       if (bills.length) {
         sections.push(`<p class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-2">Contas do mês vencendo em 7 dias (${bills.length})</p>` + bills.slice(0, 10).map(item => `
@@ -5110,7 +5219,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     }
 
     function renderDashboard() {
-      const { items, firstNegativeDate, lastCoveredDate, finalBalance, hasAnyIncome } = computeDailyCoverage(currentYear, currentMonth);
+      const { items, firstNegativeDate, lastCoveredDate, finalBalance, hasAnyIncome, openingBalance, balanceAdjustments, adjustmentNet } = computeDailyCoverage(currentYear, currentMonth);
 
       const totalIncome = items.filter(i => i.type === 'income').reduce((s, i) => s + Number(i.amount), 0);
       const receivedIncome = items.filter(i => i.type === 'income' && i.status === 'paid').reduce((s, i) => s + Number(i.amount), 0);
@@ -5119,14 +5228,23 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       const openExpenses = items.filter(i => i.type === 'expense' && i.status !== 'paid');
       const openExpenseSum = openExpenses.reduce((s, i) => s + Number(i.amount), 0);
 
-      const currentCashBalance = receivedIncome - paidExpense;
-      const projectedBalance = totalIncome - totalExpense;
+      const adjustmentIncome = balanceAdjustments.filter(i => i.type === 'income').reduce((s, i) => s + Number(i.amount), 0);
+      const adjustmentExpense = balanceAdjustments.filter(i => i.type === 'expense').reduce((s, i) => s + Number(i.amount), 0);
+
+      // Saldo geral: parte do saldo do dia 01 (antes o dashboard ignorava
+      // esse valor e divergia do calendário). Com os ajustes de âncora já
+      // dentro de receitas/despesas, o saldo após pago bate com o saldo
+      // final da Previsão de Cobertura.
+      const currentCashBalance = openingBalance + receivedIncome - paidExpense;
+      const projectedBalance = openingBalance + totalIncome - totalExpense;
 
       document.getElementById('kpi-income-total').textContent = formatBRL(totalIncome);
-      document.getElementById('kpi-income-sub').textContent = `Recebido: ${formatBRL(receivedIncome)}`;
+      document.getElementById('kpi-income-sub').textContent =
+        `Recebido: ${formatBRL(receivedIncome)}` + (adjustmentIncome > 0 ? ` • inclui ajuste de saldo de ${formatBRL(adjustmentIncome)}` : '');
 
       document.getElementById('kpi-expense-total').textContent = formatBRL(totalExpense);
-      document.getElementById('kpi-expense-sub').textContent = `Pago: ${formatBRL(paidExpense)}`;
+      document.getElementById('kpi-expense-sub').textContent =
+        `Pago: ${formatBRL(paidExpense)}` + (adjustmentExpense > 0 ? ` • inclui ajuste de saldo de ${formatBRL(adjustmentExpense)}` : '');
 
       document.getElementById('kpi-open-expenses').textContent = formatBRL(openExpenseSum);
       document.getElementById('kpi-open-sub').textContent = `${openExpenses.length} conta(s) pendente(s)`;
@@ -5142,6 +5260,12 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       const projBalEl = document.getElementById('kpi-projected-balance');
       projBalEl.textContent = formatBRL(projectedBalance);
       projBalEl.className = `text-2xl font-bold font-mono tracking-tight ${projectedBalance >= 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`;
+      const projSubEl = document.getElementById('kpi-projected-sub');
+      if (projSubEl) {
+        projSubEl.textContent = 'Projeção final do mês'
+          + (openingBalance ? ` • inclui saldo do dia 01 de ${formatBRL(openingBalance)}` : '')
+          + (balanceAdjustments.length > 0 ? ` • ajuste de âncora líquido de ${adjustmentNet >= 0 ? '+' : '-'}${formatBRL(Math.abs(adjustmentNet))}` : '');
+      }
 
       const banner = document.getElementById('dashboard-alert-banner');
       if (banner) {
