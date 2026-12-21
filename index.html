@@ -265,6 +265,7 @@
           </button>
         </div>
         <p id="sync-status-desc" class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed truncate">Entre com Supabase para sincronizar aparelhos.</p>
+        <p id="data-identity-desc" class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Dados locais sem versão registrada.</p>
         <div id="sidebar-auth-actions" class="pt-1 flex items-center gap-1.5">
           <button onclick="openAuthModal()" class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition">
             Entrar / Sincronizar
@@ -796,6 +797,7 @@
               <p>Faça login com sua conta Supabase para ativar o canal <strong>Realtime</strong> e manter seus lançamentos, cartões e notas sempre idênticos em todos os dispositivos.</p>
             </div>
 
+            <p id="cloud-data-identity" class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Dados locais sem versão registrada.</p>
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="triggerManualSync()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sincronizar Agora
@@ -803,10 +805,19 @@
               <button onclick="pullFromSupabaseCloud(true)" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition">
                 Baixar da Nuvem
               </button>
-              <button onclick="pushToSupabaseCloud(true)" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition">
+              <button onclick="forcePushLocalToCloud()" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition">
                 Enviar Local p/ Nuvem
               </button>
             </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              “Sincronizar Agora” baixa e compara antes de enviar: se este aparelho e a nuvem mudaram desde a última sincronização, ele mostra o conflito em vez de sobrescrever. “Enviar Local” força o envio deste aparelho (com backup automático da versão da nuvem antes).
+            </p>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="device-name-input" type="text" placeholder="Nome deste aparelho (ex.: PC, Notebook)" class="app-field flex-1 min-w-[180px] rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-emerald-500" />
+              <button onclick="saveDeviceName()" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition">Salvar nome</button>
+              <button onclick="restoreAutoBackup()" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-semibold transition">Restaurar backup automático</button>
+            </div>
+            <p id="auto-backup-desc" class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Nenhum backup automático guardado neste aparelho.</p>
           </div>
         </div>
 
@@ -1452,6 +1463,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       </div>
 
       <div id="conflict-details-box" class="bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-xs space-y-1.5 text-slate-700 dark:text-slate-300"></div>
+      <p class="text-[11px] text-slate-500 dark:text-slate-400">Nada é sobrescrito sem a sua escolha. A versão que sair fica guardada no backup automático deste aparelho (aba Cloud).</p>
 
       <div class="flex flex-col gap-2 pt-1">
         <button onclick="resolveSyncConflict('cloud')" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
@@ -1605,6 +1617,51 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     const STORAGE_KEY = 'sd_value_production_state_v1';
     const CLOUD_CFG_KEY = 'sd_value_cloud_cfg_v1';
     const THEME_KEY = 'sd_value_theme_v1';
+    const SYNC_META_KEY = 'sd_value_sync_meta_v1';
+    const AUTO_BACKUP_KEY = 'sd_value_auto_backup_v1';
+
+    // Metadados LOCAIS de sincronização (não viajam no payload):
+    // - deviceId/deviceName: identidade deste aparelho;
+    // - baseUpdatedAt: versão da nuvem com a qual este aparelho sincronizou
+    //   por último — é ela que permite detectar conflito de verdade, em vez
+    //   de decidir só pelo relógio (cópia velha carimbada como nova);
+    // - dirty: há edição local ainda não enviada.
+    function guessDeviceName() {
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+      if (/Android/i.test(ua)) return 'Celular Android';
+      if (/iPhone|iPad/i.test(ua)) return 'iPhone/iPad';
+      if (/Windows/i.test(ua)) return 'PC Windows';
+      if (/Macintosh|Mac OS/i.test(ua)) return 'Mac';
+      if (/Linux/i.test(ua)) return 'PC Linux';
+      return 'Este aparelho';
+    }
+
+    function loadSyncMeta() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(SYNC_META_KEY) || 'null');
+        if (parsed && parsed.deviceId) {
+          return {
+            deviceId: parsed.deviceId,
+            deviceName: parsed.deviceName || guessDeviceName(),
+            baseUpdatedAt: parsed.baseUpdatedAt || null,
+            dirty: Boolean(parsed.dirty)
+          };
+        }
+      } catch (e) { /* ignora e recria */ }
+      return {
+        deviceId: 'dev_' + Math.random().toString(36).slice(2, 10),
+        deviceName: guessDeviceName(),
+        baseUpdatedAt: null,
+        dirty: false
+      };
+    }
+
+    let syncMeta = loadSyncMeta();
+
+    function saveSyncMeta() {
+      try { localStorage.setItem(SYNC_META_KEY, JSON.stringify(syncMeta)); } catch (e) { /* ignora */ }
+    }
+    saveSyncMeta();
 
     let state = {
       categories: [],
@@ -1619,7 +1676,9 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       receivablesSeeded: false,
       openingBalances: {},
       dayBalances: {},
-      updatedAt: null
+      updatedAt: null,
+      updatedBy: null,
+      updatedByDeviceId: null
     };
 
     let cloudConfig = {
@@ -1824,7 +1883,9 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         receivablesSeeded: false,
         openingBalances: {},
         dayBalances: {},
-        updatedAt: null
+        updatedAt: null,
+        updatedBy: null,
+        updatedByDeviceId: null
       };
     }
 
@@ -1912,7 +1973,9 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
             receivablesSeeded: Boolean(parsed.receivablesSeeded),
             openingBalances: parsed.openingBalances || {},
             dayBalances: parsed.dayBalances || {},
-            updatedAt: parsed.updatedAt || null
+            updatedAt: parsed.updatedAt || null,
+            updatedBy: parsed.updatedBy || null,
+            updatedByDeviceId: parsed.updatedByDeviceId || null
           };
           if (ensureReceivablesSeed()) {
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignora */ }
@@ -1936,12 +1999,21 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       updateCloudUIStatus();
     }
 
+    // skipCloudPush=true é gravação interna (render, limpeza de chaves,
+    // aplicar snapshot da nuvem, importar sugestões): NÃO carimba versão
+    // nova nem marca edição pendente. Era esse carimbo que fazia uma cópia
+    // velha parecer a mais nova só por abrir o app num aparelho atrasado.
     function saveState(skipCloudPush = false) {
       try {
-        if (!isApplyingRemoteSnapshot) {
+        if (!skipCloudPush && !isApplyingRemoteSnapshot) {
           state.updatedAt = new Date().toISOString();
+          state.updatedBy = syncMeta.deviceName;
+          state.updatedByDeviceId = syncMeta.deviceId;
+          syncMeta.dirty = true;
+          saveSyncMeta();
         }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        updateDataIdentityUI();
 
         if (!skipCloudPush && !isApplyingRemoteSnapshot && currentUser && supabaseClient) {
           scheduleDebouncedCloudPush();
@@ -1960,12 +2032,16 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         offline: 'w-2 h-2 rounded-full bg-slate-400',
         syncing: 'w-2 h-2 rounded-full bg-amber-400 animate-ping',
         synced: 'w-2 h-2 rounded-full bg-emerald-500',
+        pending: 'w-2 h-2 rounded-full bg-amber-500',
+        conflict: 'w-2 h-2 rounded-full bg-rose-500 animate-ping',
         error: 'w-2 h-2 rounded-full bg-rose-500'
       };
       const textConfigs = {
         offline: 'Offline / Local',
         syncing: 'Sincronizando...',
         synced: customText || 'Sincronizado',
+        pending: customText || 'Alterações pendentes de envio',
+        conflict: customText || 'Conflito de sincronização',
         error: 'Erro de Sincronização'
       };
 
@@ -1984,6 +2060,157 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       if (sideLabel) {
         sideLabel.textContent = currentUser ? labelText : 'Offline / Local';
       }
+    }
+
+    function summarizeState(s) {
+      const src = s || {};
+      return {
+        transactions: (src.transactions || []).length,
+        cards: (src.cards || []).length,
+        cardPurchases: (src.cardPurchases || []).length,
+        anchors: Object.keys(src.dayBalances || {}).length,
+        pendingInbox: (src.pendingInbox || []).filter(i => i.status === 'pending').length,
+        updatedAt: src.updatedAt || null,
+        updatedBy: src.updatedBy || null
+      };
+    }
+
+    function hasMeaningfulData(s) {
+      const sum = summarizeState(s);
+      return sum.transactions > 0 || sum.cards > 0 || sum.cardPurchases > 0 || sum.anchors > 0;
+    }
+
+    function formatDataVersion(s) {
+      const sum = summarizeState(s);
+      let when = 'sem data registrada';
+      if (sum.updatedAt) {
+        const d = new Date(sum.updatedAt);
+        if (!isNaN(d.getTime())) {
+          when = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+            + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        }
+      }
+      return `${when} • ${sum.updatedBy || 'aparelho não identificado'}`;
+    }
+
+    function dataIdentityText(s) {
+      const sum = summarizeState(s || state);
+      return `Dados de ${formatDataVersion(s || state)} • ${sum.transactions} lançamentos • ${sum.anchors} âncora(s) • ${sum.pendingInbox} p/ confirmar`
+        + (syncMeta.dirty ? ' • alterações pendentes de envio' : '');
+    }
+
+    function updateDataIdentityUI() {
+      const text = dataIdentityText(state);
+      ['data-identity-desc', 'cloud-data-identity'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      });
+      const nameInput = document.getElementById('device-name-input');
+      if (nameInput && document.activeElement !== nameInput) nameInput.value = syncMeta.deviceName;
+      const backupDesc = document.getElementById('auto-backup-desc');
+      if (backupDesc) {
+        const backup = readAutoBackup();
+        backupDesc.textContent = backup
+          ? `Backup automático guardado neste aparelho: ${backup.reason} em ${new Date(backup.savedAt).toLocaleString('pt-BR')} (dados de ${formatDataVersion(backup.state)}).`
+          : 'Nenhum backup automático guardado neste aparelho.';
+      }
+    }
+
+    function saveDeviceName() {
+      const input = document.getElementById('device-name-input');
+      const name = (input?.value || '').trim();
+      if (!name) return;
+      syncMeta.deviceName = name.slice(0, 40);
+      saveSyncMeta();
+      updateDataIdentityUI();
+      showToast(`Este aparelho agora se chama “${syncMeta.deviceName}”.`, 'success');
+    }
+
+    function readAutoBackup() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(AUTO_BACKUP_KEY) || 'null');
+        return parsed && parsed.state ? parsed : null;
+      } catch (e) { return null; }
+    }
+
+    // Guarda a versão que está prestes a ser substituída, para desfazer.
+    function snapshotAutoBackup(reason, snapshotState) {
+      try {
+        localStorage.setItem(AUTO_BACKUP_KEY, JSON.stringify({
+          savedAt: new Date().toISOString(),
+          reason,
+          state: snapshotState || state
+        }));
+      } catch (e) { /* sem espaço: segue sem backup */ }
+      updateDataIdentityUI();
+    }
+
+    function restoreAutoBackup() {
+      const backup = readAutoBackup();
+      if (!backup) {
+        showToast('Nenhum backup automático guardado neste aparelho.', 'info');
+        return;
+      }
+      if (!confirm(`Restaurar o backup automático (${backup.reason}, dados de ${formatDataVersion(backup.state)})? Ele vira a versão local pendente; nada é enviado sem você sincronizar e resolver eventual conflito.`)) return;
+      snapshotAutoBackup('antes de restaurar backup automático', state);
+      state = { ...backup.state };
+      ensureReceivablesSeed();
+      saveState();
+      renderAll();
+      showToast('Backup automático restaurado como versão local. Confira e sincronize quando estiver certo.', 'success');
+    }
+
+    // Decisão pura de sincronização (testável sem rede):
+    // - equal: mesma versão dos dois lados;
+    // - apply-remote: sem edição local pendente, a nuvem é a verdade —
+    //   mesmo que o relógio dela seja mais antigo que o carimbo local;
+    // - push-local: só este aparelho mudou desde a base;
+    // - conflict: os dois mudaram desde a base (ou primeira sincronização
+    //   com dados dos dois lados e versões diferentes) — nunca sobrescrever
+    //   em silêncio;
+    // - push-first: nuvem vazia.
+    function decideSync({ localUpdatedAt, remoteUpdatedAt, baseUpdatedAt, dirty, localHasData, remoteHasData }) {
+      if (!remoteHasData && !remoteUpdatedAt) return 'push-first';
+      if (remoteUpdatedAt && localUpdatedAt && remoteUpdatedAt === localUpdatedAt) return 'equal';
+      if (!baseUpdatedAt && localHasData && remoteHasData) return 'conflict';
+      if (dirty && remoteUpdatedAt !== baseUpdatedAt) return 'conflict';
+      if (dirty) return 'push-local';
+      return 'apply-remote';
+    }
+
+    function showSyncConflict(remotePayload, remoteUpdatedAt) {
+      pendingCloudSnapshot = { payload: remotePayload, updatedAt: remoteUpdatedAt };
+      const local = summarizeState(state);
+      const remote = summarizeState(remotePayload);
+      const line = (label, sum, version) =>
+        `<p><strong>${label}:</strong> dados de ${version} — ${sum.transactions} lançamentos, ${sum.cards} cartões, ${sum.cardPurchases} compras no cartão, ${sum.anchors} âncora(s), ${sum.pendingInbox} p/ confirmar.</p>`;
+      const box = document.getElementById('conflict-details-box');
+      if (box) {
+        box.innerHTML =
+          line(`Neste aparelho (${syncMeta.deviceName})`, local, formatDataVersion(state))
+          + line('Na nuvem Supabase', remote, formatDataVersion({ ...remotePayload, updatedAt: remoteUpdatedAt }));
+      }
+      setSyncVisualState('conflict');
+      openModal('modal-sync-conflict');
+    }
+
+    async function fetchRemoteRow() {
+      const { data, error } = await supabaseClient
+        .from('sd_value_user_data')
+        .select('payload, updated_at')
+        .eq('user_id', currentUser.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    }
+
+    function markSynced(version) {
+      syncMeta.baseUpdatedAt = version || state.updatedAt || null;
+      syncMeta.dirty = false;
+      saveSyncMeta();
+      lastSyncedAtLabel = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      setSyncVisualState('synced', `Sincronizado (${lastSyncedAtLabel})`);
+      updateDataIdentityUI();
     }
 
     function initSupabaseClient() {
@@ -2054,11 +2281,27 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
             const record = payload.new;
             if (!record || !record.payload) return;
             const remoteUpdated = record.updated_at || record.payload.updatedAt;
-            if (remoteUpdated && state.updatedAt && remoteUpdated <= state.updatedAt) {
+            if (remoteUpdated && remoteUpdated === state.updatedAt) {
+              markSynced(remoteUpdated);
               return;
             }
-            applyRemoteState(record.payload, remoteUpdated);
-            showToast('Dados atualizados automaticamente de outro aparelho!', 'info');
+            const decision = decideSync({
+              localUpdatedAt: state.updatedAt,
+              remoteUpdatedAt: remoteUpdated,
+              baseUpdatedAt: syncMeta.baseUpdatedAt,
+              dirty: syncMeta.dirty,
+              localHasData: hasMeaningfulData(state),
+              remoteHasData: hasMeaningfulData(record.payload)
+            });
+            if (decision === 'conflict') {
+              showToast('Outro aparelho alterou os dados e este também tem alterações. Resolva o conflito para sincronizar.', 'warning');
+              showSyncConflict(record.payload, remoteUpdated);
+              return;
+            }
+            if (decision === 'apply-remote') {
+              applyRemoteState(record.payload, remoteUpdated);
+              showToast('Dados atualizados automaticamente de outro aparelho!', 'info');
+            }
           }
         )
         .subscribe(status => {
@@ -2087,6 +2330,9 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     }
 
     function applyRemoteState(remotePayload, remoteUpdatedAt) {
+      if (hasMeaningfulData(state) && state.updatedAt !== remoteUpdatedAt) {
+        snapshotAutoBackup('antes de carregar dados da nuvem', state);
+      }
       isApplyingRemoteSnapshot = true;
       try {
         state = {
@@ -2102,13 +2348,14 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
           receivablesSeeded: Boolean(remotePayload.receivablesSeeded),
           openingBalances: remotePayload.openingBalances || {},
           dayBalances: remotePayload.dayBalances || {},
-          updatedAt: remoteUpdatedAt || remotePayload.updatedAt || new Date().toISOString()
+          updatedAt: remoteUpdatedAt || remotePayload.updatedAt || null,
+          updatedBy: remotePayload.updatedBy || null,
+          updatedByDeviceId: remotePayload.updatedByDeviceId || null
         };
         ensureReceivablesSeed();
         saveState(true);
         renderAll();
-        lastSyncedAtLabel = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-        setSyncVisualState('synced', `Sincronizado (${lastSyncedAtLabel})`);
+        markSynced(state.updatedAt);
         updateCloudUIStatus();
       } finally {
         isApplyingRemoteSnapshot = false;
@@ -2123,34 +2370,61 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       }, 900);
     }
 
-    async function pushToSupabaseCloud(notifyUser = false) {
+    async function pushToSupabaseCloud(notifyUser = false, force = false) {
       if (!currentUser || !supabaseClient) {
         if (notifyUser) showToast('Entre na sua conta Supabase primeiro.', 'warning');
-        return;
+        return false;
       }
-
       setSyncVisualState('syncing');
-      const nowIso = state.updatedAt || new Date().toISOString();
-      state.updatedAt = nowIso;
-
       try {
+        if (!force) {
+          const remote = await fetchRemoteRow();
+          if (remote && remote.payload) {
+            const remoteUpdated = remote.updated_at || remote.payload.updatedAt;
+            const decision = decideSync({
+              localUpdatedAt: state.updatedAt,
+              remoteUpdatedAt: remoteUpdated,
+              baseUpdatedAt: syncMeta.baseUpdatedAt,
+              dirty: syncMeta.dirty,
+              localHasData: hasMeaningfulData(state),
+              remoteHasData: hasMeaningfulData(remote.payload)
+            });
+            if (decision === 'equal') {
+              markSynced(remoteUpdated);
+              if (notifyUser) showToast('Já está sincronizado com a nuvem.', 'success');
+              return true;
+            }
+            if (decision === 'conflict' || decision === 'apply-remote') {
+              // Nunca enviar por cima de uma nuvem que mudou sem este
+              // aparelho ter visto — é assim que cópia velha apaga dado novo.
+              if (decision === 'conflict') {
+                showSyncConflict(remote.payload, remoteUpdated);
+                if (notifyUser) showToast('Conflito: a nuvem mudou desde a última sincronização deste aparelho. Escolha qual versão manter.', 'warning');
+              } else {
+                applyRemoteState(remote.payload, remoteUpdated);
+                if (notifyUser) showToast('Dados baixados da nuvem (este aparelho estava atrasado).', 'success');
+              }
+              return false;
+            }
+          }
+        }
+        if (!state.updatedAt) {
+          state.updatedAt = new Date().toISOString();
+          state.updatedBy = syncMeta.deviceName;
+          state.updatedByDeviceId = syncMeta.deviceId;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
         const { error } = await supabaseClient
           .from('sd_value_user_data')
           .upsert(
-            {
-              user_id: currentUser.id,
-              payload: state,
-              updated_at: nowIso
-            },
+            { user_id: currentUser.id, payload: state, updated_at: state.updatedAt },
             { onConflict: 'user_id' }
           );
-
         if (error) throw error;
-
-        lastSyncedAtLabel = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-        setSyncVisualState('synced', `Sincronizado (${lastSyncedAtLabel})`);
+        markSynced(state.updatedAt);
         updateCloudUIStatus();
         if (notifyUser) showToast('Dados enviados para a nuvem com sucesso!', 'success');
+        return true;
       } catch (err) {
         console.error('Erro ao enviar dados ao Supabase:', err);
         setSyncVisualState('error');
@@ -2163,7 +2437,24 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
             'error'
           );
         }
+        return false;
       }
+    }
+
+    // Envio forçado explícito ("Enviar Local p/ Nuvem"): guarda a versão
+    // atual da nuvem no backup automático antes de sobrescrever.
+    async function forcePushLocalToCloud() {
+      if (!currentUser || !supabaseClient) {
+        showToast('Entre na sua conta Supabase primeiro.', 'warning');
+        return;
+      }
+      try {
+        const remote = await fetchRemoteRow();
+        if (remote && remote.payload && hasMeaningfulData(remote.payload)) {
+          snapshotAutoBackup('versão da nuvem antes do envio forçado', remote.payload);
+        }
+      } catch (e) { /* segue: o push reporta o erro */ }
+      await pushToSupabaseCloud(true, true);
     }
 
     async function pullFromSupabaseCloud(notifyUser = false, isFreshInteractiveLogin = false) {
@@ -2171,55 +2462,34 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         if (notifyUser) showToast('Entre na sua conta Supabase primeiro.', 'warning');
         return;
       }
-
       setSyncVisualState('syncing');
       try {
-        const { data, error } = await supabaseClient
-          .from('sd_value_user_data')
-          .select('payload, updated_at')
-          .eq('user_id', currentUser.id)
-          .maybeSingle();
-
-        if (error) throw error;
-
+        const data = await fetchRemoteRow();
         if (!data || !data.payload) {
-          await pushToSupabaseCloud(false);
+          await pushToSupabaseCloud(false, true);
           if (notifyUser) showToast('Dados locais enviados para a nuvem pela primeira vez!', 'success');
           return;
         }
-
         const remoteUpdated = data.updated_at || data.payload.updatedAt;
-        const remoteHasData =
-          (data.payload.transactions?.length || 0) > 0 ||
-          (data.payload.cards?.length || 0) > 0 ||
-          (data.payload.cardPurchases?.length || 0) > 0;
-
-        if (
-          isFreshInteractiveLogin &&
-          hasMeaningfulLocalData() &&
-          remoteHasData &&
-          state.updatedAt &&
-          remoteUpdated &&
-          state.updatedAt !== remoteUpdated
-        ) {
-          pendingCloudSnapshot = { payload: data.payload, updatedAt: remoteUpdated };
-          const box = document.getElementById('conflict-details-box');
-          if (box) {
-            box.innerHTML = `
-              <p><strong>Neste aparelho:</strong> ${state.transactions.length} lançamentos, ${state.cards.length} cartões e ${state.cardPurchases.length} compras no cartão.</p>
-              <p><strong>Na nuvem Supabase:</strong> ${data.payload.transactions?.length || 0} lançamentos, ${data.payload.cards?.length || 0} cartões e ${data.payload.cardPurchases?.length || 0} compras no cartão.</p>
-            `;
-          }
-          setSyncVisualState('synced');
-          openModal('modal-sync-conflict');
-          return;
-        }
-
-        if (!state.updatedAt || !remoteUpdated || remoteUpdated >= state.updatedAt || notifyUser) {
+        const decision = decideSync({
+          localUpdatedAt: state.updatedAt,
+          remoteUpdatedAt: remoteUpdated,
+          baseUpdatedAt: syncMeta.baseUpdatedAt,
+          dirty: syncMeta.dirty,
+          localHasData: hasMeaningfulData(state),
+          remoteHasData: hasMeaningfulData(data.payload)
+        });
+        if (decision === 'equal') {
+          markSynced(remoteUpdated);
+          if (notifyUser) showToast('Já está sincronizado com a nuvem.', 'success');
+        } else if (decision === 'conflict') {
+          showSyncConflict(data.payload, remoteUpdated);
+          if (notifyUser) showToast('Conflito: este aparelho e a nuvem mudaram desde a última sincronização. Escolha qual versão manter.', 'warning');
+        } else if (decision === 'push-local') {
+          await pushToSupabaseCloud(notifyUser);
+        } else {
           applyRemoteState(data.payload, remoteUpdated);
           if (notifyUser) showToast('Dados baixados da nuvem com sucesso!', 'success');
-        } else {
-          await pushToSupabaseCloud(false);
         }
       } catch (err) {
         console.error('Erro ao baixar dados do Supabase:', err);
@@ -2240,19 +2510,23 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       closeModal('modal-sync-conflict');
       if (choice === 'cloud' && pendingCloudSnapshot) {
         applyRemoteState(pendingCloudSnapshot.payload, pendingCloudSnapshot.updatedAt);
-        showToast('Base sincronizada a partir da nuvem!', 'success');
+        showToast('Base sincronizada a partir da nuvem! A versão local anterior ficou no backup automático.', 'success');
       } else if (choice === 'local') {
-        pushToSupabaseCloud(true);
+        if (pendingCloudSnapshot?.payload && hasMeaningfulData(pendingCloudSnapshot.payload)) {
+          snapshotAutoBackup('versão da nuvem descartada no conflito', pendingCloudSnapshot.payload);
+        }
+        pushToSupabaseCloud(true, true);
       }
       pendingCloudSnapshot = null;
     }
 
+    // Sincronizar de verdade: baixa, compara e só então envia/baixa.
     function triggerManualSync() {
       if (!currentUser || !supabaseClient) {
         openAuthModal();
         return;
       }
-      pushToSupabaseCloud(true);
+      pullFromSupabaseCloud(true);
     }
 
     function updateCloudUIStatus() {
@@ -2301,10 +2575,13 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         if (cloudSummary) {
           cloudSummary.innerHTML = `
             <p class="font-semibold text-emerald-700 dark:text-emerald-400">Sessão ativa: ${currentUser.email}</p>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Todas as alterações são salvas localmente e enviadas automaticamente para o Supabase.</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">${dataIdentityText(state)}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Alterações são salvas localmente e enviadas ao Supabase; se a nuvem tiver mudado por outro aparelho, o app pede sua decisão em vez de sobrescrever.</p>
           `;
         }
-        setSyncVisualState('synced', lastSyncedAtLabel ? `Sincronizado (${lastSyncedAtLabel})` : 'Conectado');
+        if (syncMeta.dirty) setSyncVisualState('pending');
+        else setSyncVisualState('synced', lastSyncedAtLabel ? `Sincronizado (${lastSyncedAtLabel})` : 'Conectado');
+        updateDataIdentityUI();
       } else {
         if (deskEmail) deskEmail.textContent = 'Modo Local';
         if (deskLoginBtn) deskLoginBtn.classList.remove('hidden');
@@ -4467,7 +4744,10 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
               inboxSeenIds: imported.inboxSeenIds || [],
               receivablesSeeded: Boolean(imported.receivablesSeeded),
               openingBalances: imported.openingBalances || {},
-              dayBalances: imported.dayBalances || {}
+              dayBalances: imported.dayBalances || {},
+              updatedAt: imported.updatedAt || null,
+              updatedBy: imported.updatedBy || null,
+              updatedByDeviceId: imported.updatedByDeviceId || null
             };
           } else {
             throw new Error('Formato inválido');
@@ -5037,7 +5317,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
           added++;
         });
         if (added > 0) {
-          saveState();
+          saveState(true);
           renderAll();
           showToast(`${added} sugestão(ões) do Mestre adicionada(s) à caixa Para Confirmar.`, 'success');
         } else if (manual) {
@@ -5111,7 +5391,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
           added++;
         });
         if (added > 0) {
-          saveState();
+          saveState(true);
           renderAll();
           showToast(`${added} sugestão(ões) do app Capture adicionada(s) à caixa Para Confirmar.`, 'success');
           // Marca como importadas para não reimportar (falha aqui não
