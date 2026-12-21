@@ -5551,6 +5551,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       if (labelEl) labelEl.textContent = formatMonthLabel(currentYear, currentMonth);
 
       if (ensureReceivablesSeed()) saveState(true);
+      updateDataIdentityUI();
       populateCategorySelects();
       renderDashboard();
       renderTransactions();
