@@ -5369,17 +5369,37 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
           }
           const kind = row.kind === 'income' ? 'income' : 'expense';
           const rawText = String(row.raw_text || row.body || '');
-          const paymentMethod = /pix/i.test(rawText) ? 'PIX'
+          // Metadados que o NotificaHub/Capture anexam ao texto bruto
+          // (Tipo:, Conta:, Categoria:, Método:, Parcelas:, Banco:).
+          const meta = {};
+          rawText.split('\n').forEach(line => {
+            const m = line.match(/^(Tipo|Conta|Categoria|Método|Parcelas|Banco):\s*(.+)$/);
+            if (m) meta[m[1]] = m[2].trim();
+          });
+          const methodHint = (meta['Método'] || '') + ' ' + (meta['Tipo'] || '');
+          const paymentMethod = /pix/i.test(methodHint) ? 'PIX'
+            : /boleto/i.test(methodHint) ? 'Boleto'
+            : /fatura|crédito|credito/i.test(methodHint) ? 'Fatura de Cartão'
+            : meta['Método'] ? 'Débito/Dinheiro'
+            : /pix/i.test(rawText) ? 'PIX'
+            : /boleto/i.test(rawText) ? 'Boleto'
             : /cart[aã]o/i.test(rawText) ? 'Fatura de Cartão' : 'Débito/Dinheiro';
+          const categoryName = meta['Categoria'] ||
+            (kind === 'income' ? 'Outras Receitas' : 'Outros Gastos');
+          const typeLabel = meta['Tipo'] && meta['Tipo'] !== 'Transação' ? meta['Tipo'] : '';
+          const baseDescription = String(row.description || 'Sugestão do app de captura');
+          const description = typeLabel && !baseDescription.toLowerCase().includes(typeLabel.toLowerCase())
+            ? baseDescription + ' (' + typeLabel + (meta['Banco'] ? ' · ' + meta['Banco'] : '') + ')'
+            : baseDescription;
           state.pendingInbox.push({
             id,
             source: 'supabase',
             kind,
-            description: String(row.description || 'Sugestão do app Capture'),
+            description,
             amount: (row.amount === null || row.amount === undefined || row.amount === '') ? null : Number(row.amount),
             date: row.occurred_at ? String(row.occurred_at).slice(0, 10) : '',
             categoryId: null,
-            categoryName: kind === 'income' ? 'Outras Receitas' : 'Outros Gastos',
+            categoryName,
             payer: '',
             paymentMethod,
             rawText,
