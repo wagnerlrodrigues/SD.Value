@@ -1692,6 +1692,10 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     let currentUser = null;
     let realtimeChannel = null;
     let syncDebounceTimer = null;
+    let syncInFlight = false;
+    let syncQueued = false;
+    let syncRetryTimer = null;
+    let syncRetryDelayMs = 5000;
     let isApplyingRemoteSnapshot = false;
     let pendingCloudSnapshot = null;
     let lastSyncedAtLabel = null;
@@ -2015,7 +2019,9 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         updateDataIdentityUI();
 
-        if (!skipCloudPush && !isApplyingRemoteSnapshot && currentUser && supabaseClient) {
+        if (!skipCloudPush && !isApplyingRemoteSnapshot) {
+          // Toda alteração real força sincronização: agenda o envio
+          // (coalescido em 300ms) e, se falhar, tenta de novo sozinho.
           scheduleDebouncedCloudPush();
         }
       } catch (err) {
@@ -2206,7 +2212,8 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
 
     function markSynced(version) {
       syncMeta.baseUpdatedAt = version || state.updatedAt || null;
-      syncMeta.dirty = false;
+      // Só limpa o pendente se nenhuma edição nova entrou durante o envio.
+      if (!version || state.updatedAt === version) syncMeta.dirty = false;
       saveSyncMeta();
       lastSyncedAtLabel = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       setSyncVisualState('synced', `Sincronizado (${lastSyncedAtLabel})`);
@@ -2363,11 +2370,25 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     }
 
     function scheduleDebouncedCloudPush() {
+      if (!currentUser || !supabaseClient) {
+        // Sem login não há para onde enviar: fica pendente e visível,
+        // e o envio acontece assim que entrar na conta.
+        if (syncMeta.dirty) setSyncVisualState('pending', 'Alterações pendentes — entre na conta para sincronizar');
+        return;
+      }
       setSyncVisualState('syncing');
       clearTimeout(syncDebounceTimer);
       syncDebounceTimer = setTimeout(() => {
         pushToSupabaseCloud(false);
-      }, 900);
+      }, 300);
+    }
+
+    function scheduleSyncRetry() {
+      clearTimeout(syncRetryTimer);
+      syncRetryTimer = setTimeout(() => {
+        if (syncMeta.dirty && currentUser && supabaseClient) pushToSupabaseCloud(false);
+      }, syncRetryDelayMs);
+      syncRetryDelayMs = Math.min(syncRetryDelayMs * 2, 60000);
     }
 
     async function pushToSupabaseCloud(notifyUser = false, force = false) {
@@ -2375,6 +2396,14 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         if (notifyUser) showToast('Entre na sua conta Supabase primeiro.', 'warning');
         return false;
       }
+      if (syncInFlight && !force) {
+        // Já há envio em andamento: marca para enviar de novo ao terminar,
+        // para a última alteração nunca ficar para trás.
+        syncQueued = true;
+        return false;
+      }
+      syncInFlight = true;
+      let sentVersion = state.updatedAt;
       setSyncVisualState('syncing');
       try {
         if (!force) {
@@ -2392,7 +2421,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
             if (decision === 'equal') {
               markSynced(remoteUpdated);
               if (notifyUser) showToast('Já está sincronizado com a nuvem.', 'success');
-              return true;
+              return finishPush(true);
             }
             if (decision === 'conflict' || decision === 'apply-remote') {
               // Nunca enviar por cima de uma nuvem que mudou sem este
@@ -2404,7 +2433,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                 applyRemoteState(remote.payload, remoteUpdated);
                 if (notifyUser) showToast('Dados baixados da nuvem (este aparelho estava atrasado).', 'success');
               }
-              return false;
+              return finishPush(false);
             }
           }
         }
@@ -2414,6 +2443,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
           state.updatedByDeviceId = syncMeta.deviceId;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         }
+        sentVersion = state.updatedAt;
         const { error } = await supabaseClient
           .from('sd_value_user_data')
           .upsert(
@@ -2421,13 +2451,22 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
             { onConflict: 'user_id' }
           );
         if (error) throw error;
-        markSynced(state.updatedAt);
+        syncRetryDelayMs = 5000;
+        if (state.updatedAt === sentVersion || !syncMeta.dirty) {
+          markSynced(state.updatedAt);
+        } else {
+          // Editou durante o envio: a versão nova ainda está pendente.
+          syncMeta.baseUpdatedAt = sentVersion;
+          saveSyncMeta();
+          syncQueued = true;
+        }
         updateCloudUIStatus();
         if (notifyUser) showToast('Dados enviados para a nuvem com sucesso!', 'success');
-        return true;
+        return finishPush(true);
       } catch (err) {
         console.error('Erro ao enviar dados ao Supabase:', err);
-        setSyncVisualState('error');
+        setSyncVisualState('error', 'Erro ao sincronizar — tentando de novo…');
+        if (syncMeta.dirty) scheduleSyncRetry();
         if (notifyUser) {
           const isPerm = (err.message || '').toLowerCase().includes('permission denied');
           showToast(
@@ -2437,8 +2476,19 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
             'error'
           );
         }
-        return false;
+        return finishPush(false);
       }
+    }
+
+    function finishPush(result) {
+      syncInFlight = false;
+      if (syncQueued) {
+        syncQueued = false;
+        if (syncMeta.dirty && currentUser && supabaseClient) {
+          setTimeout(() => pushToSupabaseCloud(false), 50);
+        }
+      }
+      return result;
     }
 
     // Envio forçado explícito ("Enviar Local p/ Nuvem"): guarda a versão
@@ -2521,6 +2571,21 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
     }
 
     // Sincronizar de verdade: baixa, compara e só então envia/baixa.
+    // Força sincronização ao recuperar conexão ou voltar para a aba,
+    // se houver alteração pendente.
+    window.addEventListener('online', () => {
+      if (syncMeta.dirty) scheduleDebouncedCloudPush();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && syncMeta.dirty) scheduleDebouncedCloudPush();
+    });
+    window.addEventListener('beforeunload', () => {
+      if (syncMeta.dirty && currentUser && supabaseClient) {
+        // Melhor esforço ao fechar: dispara o envio sem esperar.
+        pushToSupabaseCloud(false);
+      }
+    });
+
     function triggerManualSync() {
       if (!currentUser || !supabaseClient) {
         openAuthModal();
