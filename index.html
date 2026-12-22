@@ -5662,14 +5662,48 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       const recvAttention = receivablesAttention().length;
       setBadge('nav-inbox-badge', inboxCount);
       setBadge('nav-receivables-badge', recvPending);
-      setBadge('desktop-notif-badge', inboxCount + recvAttention);
-      setBadge('mobile-notif-badge', inboxCount + recvAttention);
+      const overdueCount = overduePendencies().length;
+      setBadge('desktop-notif-badge', inboxCount + recvAttention + overdueCount);
+      setBadge('mobile-notif-badge', inboxCount + recvAttention + overdueCount);
+    }
+
+    // Pendências vencidas: receita/despesa pendente com data passada,
+    // recebível vencido e fatura de cartão vencida e não paga.
+    function overduePendencies() {
+      const today = todayIso();
+      const txs = (state.transactions || [])
+        .filter(i => i.status !== 'paid' && i.date && i.date < today)
+        .map(i => ({ ...i, overdueKind: i.type === 'income' ? 'Receita atrasada' : 'Despesa atrasada' }));
+      const recvs = (state.receivables || [])
+        .filter(r => r.status === 'pending' && r.dueDate && r.dueDate < today)
+        .map(r => ({ id: r.id, description: r.description, amount: r.amount || 0, date: r.dueDate, type: 'income', overdueKind: 'Valor a receber atrasado', isReceivable: true }));
+      const invoices = [];
+      [addMonthsToKey(getMonthKey(new Date().getFullYear(), new Date().getMonth()), -1),
+       getMonthKey(new Date().getFullYear(), new Date().getMonth())].forEach(mKey => {
+        (state.cards || []).forEach(c => {
+          const total = getInvoiceTotalForMonth(c.id, mKey);
+          const due = `${mKey}-${String(Math.min(Number(c.dueDay) || 10, 28)).padStart(2, '0')}`;
+          if (total > 0 && due < today && !state.paidInvoices?.[`${c.id}_${mKey}`]) {
+            invoices.push({ id: `inv_${c.id}_${mKey}`, cardId: c.id, description: `Fatura ${c.name}`, amount: total, date: due, type: 'expense', overdueKind: 'Fatura atrasada', isCardInvoice: true });
+          }
+        });
+      });
+      return [...txs, ...recvs, ...invoices].sort((a, b) => a.date.localeCompare(b.date));
     }
 
     function openNotificationsModal() {
       const listEl = document.getElementById('notifications-list');
       if (!listEl) return;
       const sections = [];
+
+      const overdue = overduePendencies();
+      if (overdue.length) {
+        sections.push(`<p class="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">⚠ Atrasados (${overdue.length})</p>` + overdue.slice(0, 10).map(item => `
+          <button onclick="closeModal('modal-notifications'); ${item.isCardInvoice ? `openCardInvoiceModal('${item.cardId}')` : item.isReceivable ? `switchTab('receivables')` : `switchTab('transactions')`}" class="w-full text-left p-3 rounded-xl bg-rose-500/10 border border-rose-500/40 hover:bg-rose-500/20 transition">
+            <p class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(item.description)}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${item.overdueKind} • venceu em ${formatDateBR(item.date)} • ${formatBRL(item.amount)}</p>
+          </button>`).join(''));
+      }
 
       const inboxItems = (state.pendingInbox || []).filter(i => i.status === 'pending');
       if (inboxItems.length) {
@@ -5804,13 +5838,18 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       const currentCashBalance = openingBalance + receivedIncome - paidExpense;
       const projectedBalance = openingBalance + totalIncome - totalExpense;
 
-      document.getElementById('kpi-income-total').textContent = formatBRL(totalIncome);
+      const realIncome = totalIncome - adjustmentIncome;
+      const realExpense = totalExpense - adjustmentExpense;
+      const pendingIncome = totalIncome - receivedIncome;
+      document.getElementById('kpi-income-total').textContent = formatBRL(realIncome);
       document.getElementById('kpi-income-sub').textContent =
-        `Recebido: ${formatBRL(receivedIncome)}` + (adjustmentIncome > 0 ? ` • inclui ajuste de saldo de ${formatBRL(adjustmentIncome)}` : '');
+        `Recebido ${formatBRL(receivedIncome - adjustmentIncome)} + pendente ${formatBRL(pendingIncome)}`
+        + (adjustmentIncome > 0 ? ` • ajuste de âncora +${formatBRL(adjustmentIncome)} fora deste total` : '');
 
-      document.getElementById('kpi-expense-total').textContent = formatBRL(totalExpense);
+      document.getElementById('kpi-expense-total').textContent = formatBRL(realExpense);
       document.getElementById('kpi-expense-sub').textContent =
-        `Pago: ${formatBRL(paidExpense)}` + (adjustmentExpense > 0 ? ` • inclui ajuste de saldo de ${formatBRL(adjustmentExpense)}` : '');
+        `Pago ${formatBRL(paidExpense - adjustmentExpense)} + em aberto ${formatBRL(openExpenseSum)}`
+        + (adjustmentExpense > 0 ? ` • ajuste de âncora -${formatBRL(adjustmentExpense)} fora deste total` : '');
 
       document.getElementById('kpi-open-expenses').textContent = formatBRL(openExpenseSum);
       document.getElementById('kpi-open-sub').textContent = `${openExpenses.length} conta(s) pendente(s)`;
@@ -5819,18 +5858,19 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       curBalEl.textContent = formatBRL(currentCashBalance);
       curBalEl.className = `text-2xl font-bold font-mono tracking-tight ${currentCashBalance >= 0 ? 'text-slate-900 dark:text-white' : 'text-rose-600 dark:text-rose-400'}`;
       document.getElementById('kpi-current-vs-sub').textContent =
-        currentCashBalance >= openExpenseSum
-          ? `Cobre 100% do aberto (${formatBRL(openExpenseSum)})`
-          : `Faltam ${formatBRL(openExpenseSum - currentCashBalance)} p/ quitar aberto`;
+        `Saldo dia 01 ${formatBRL(openingBalance)} + recebido ${formatBRL(receivedIncome)} − pago ${formatBRL(paidExpense)}`
+        + (currentCashBalance >= openExpenseSum
+          ? ` • cobre 100% do aberto (${formatBRL(openExpenseSum)})`
+          : ` • faltam ${formatBRL(openExpenseSum - currentCashBalance)} = aberto ${formatBRL(openExpenseSum)} − saldo atual ${formatBRL(currentCashBalance)}`);
 
       const projBalEl = document.getElementById('kpi-projected-balance');
       projBalEl.textContent = formatBRL(projectedBalance);
       projBalEl.className = `text-2xl font-bold font-mono tracking-tight ${projectedBalance >= 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`;
       const projSubEl = document.getElementById('kpi-projected-sub');
       if (projSubEl) {
-        projSubEl.textContent = 'Projeção final do mês'
-          + (openingBalance ? ` • inclui saldo do dia 01 de ${formatBRL(openingBalance)}` : '')
-          + (balanceAdjustments.length > 0 ? ` • ajuste de âncora líquido de ${adjustmentNet >= 0 ? '+' : '-'}${formatBRL(Math.abs(adjustmentNet))}` : '');
+        projSubEl.textContent = `Dia 01 ${formatBRL(openingBalance)} + receitas ${formatBRL(realIncome)} − despesas ${formatBRL(realExpense)}`
+          + (balanceAdjustments.length > 0 ? ` + ajuste de âncora ${adjustmentNet >= 0 ? '+' : '-'}${formatBRL(Math.abs(adjustmentNet))}` : '')
+          + ' (conta pendentes como se fossem pagos/recebidos)';
       }
 
       const banner = document.getElementById('dashboard-alert-banner');
@@ -5865,6 +5905,25 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
             </div>
             <button onclick="switchTab('calendar')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shrink-0 transition">
               Ver no Calendário
+            </button>
+          `;
+        } else if (overduePendencies().length > 0) {
+          const overdue = overduePendencies();
+          const overdueIncome = overdue.filter(i => i.type === 'income');
+          const overdueExpense = overdue.filter(i => i.type === 'expense');
+          banner.className = 'rounded-2xl p-4 border border-amber-500/50 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+          banner.innerHTML = `
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-amber-700 dark:text-amber-300">Mês coberto no papel — mas há ${overdue.length} pendência(s) atrasada(s)</h4>
+                <p class="text-xs text-slate-700 dark:text-slate-300">${overdueIncome.length ? `A projeção conta com ${overdueIncome.map(i => `${escapeHtml(i.description)} (${formatBRL(i.amount)}, venceu ${formatDateBR(i.date)})`).join(', ')} ainda não recebido. ` : ''}${overdueExpense.length ? `Em atraso para pagar: ${overdueExpense.map(i => `${escapeHtml(i.description)} (${formatBRL(i.amount)})`).join(', ')}. ` : ''}Saldo final estimado: <strong>${formatBRL(finalBalance)}</strong>.</p>
+              </div>
+            </div>
+            <button onclick="openNotificationsModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shrink-0 transition">
+              Ver atrasados
             </button>
           `;
         } else {
@@ -5926,7 +5985,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                       </button>`}
                   <div class="min-w-0">
                     <p class="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate ${isPaid ? 'line-through opacity-60' : ''}">${item.description}</p>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400">${formatDateBR(item.date)} • ${item.paymentMethod}</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">${formatDateBR(item.date)} • ${item.paymentMethod}${(!isPaid && item.date < todayIso()) ? ' • <span class="px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-700 dark:text-rose-300 font-bold">ATRASADO</span>' : ''}</p>
                   </div>
                 </div>
                 <span class="text-xs font-mono font-bold shrink-0 ml-2 ${item.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
