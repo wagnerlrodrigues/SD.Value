@@ -5179,6 +5179,94 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       return (list.find(c => c.name === fallbackName) || list.find(c => c.type === type) || list[0] || {}).id;
     }
 
+    // ---- Alocação de compra no cartão a partir da notificação ----
+    // Lê os metadados que o NotificaHub anexa (Tipo/Conta/Categoria/Método/
+    // Parcelas/Banco) e decide, ANTES de confirmar, para qual cartão a
+    // compra vai e em qual fatura cai (regra do Melhor Dia). O usuário vê
+    // a alocação no card e o Confirmar lança exatamente assim.
+    function parseInboxMeta(item) {
+      const meta = {};
+      String(item?.rawText || '').split('\n').forEach(line => {
+        const m = line.match(/^(Tipo|Conta|Categoria|Método|Parcelas|Banco):\s*(.+)$/);
+        if (m) meta[m[1]] = m[2].trim();
+      });
+      return {
+        type: item?.transactionType || meta['Tipo'] || '',
+        account: item?.accountType || meta['Conta'] || '',
+        category: meta['Categoria'] || item?.categoryName || '',
+        method: meta['Método'] || item?.paymentMethod || '',
+        installments: meta['Parcelas'] || '',
+        bank: item?.bankName || meta['Banco'] || ''
+      };
+    }
+
+    function normalizeName(s) {
+      return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function isCreditCardInboxItem(item) {
+      if (!item || item.kind === 'income' || item.kind === 'receivable') return false;
+      const meta = parseInboxMeta(item);
+      const hint = normalizeName(meta.type + ' ' + meta.account + ' ' + meta.method + ' ' + (item.paymentMethod || ''));
+      // Fatura fechada/paga NÃO vira compra nova (duplicaria a fatura).
+      if (/fatura fechada|pagamento de fatura/.test(hint)) return false;
+      return /compra no credito|cartao de credito|fatura de cartao|assinatura/.test(hint);
+    }
+
+    function findCardForInboxItem(item) {
+      const meta = parseInboxMeta(item);
+      const cards = state.cards || [];
+      if (cards.length === 0) return { card: null, ambiguous: false };
+      const finalMatch = String(item.rawText || '').match(/final\s*(\d{4})/i);
+      if (finalMatch) {
+        const byFinal = cards.filter(c => String(c.name).includes(finalMatch[1]));
+        if (byFinal.length === 1) return { card: byFinal[0], ambiguous: false };
+      }
+      const bankNorm = normalizeName(meta.bank)
+        .replace(/^banco\s+/, '').replace(/\s+(economica|pagamentos)$/, '').trim();
+      const aliases = {
+        'inter': ['inter'], 'nubank': ['nubank', 'nu'], 'caixa': ['caixa'],
+        'mercado pago': ['mercado pago', 'mercado'], 'recargapay': ['recarga'],
+        'picpay': ['picpay'], 'neon': ['neon'], 'itau': ['itau'],
+        'bradesco': ['bradesco'], 'santander': ['santander'], 'c6 bank': ['c6'],
+        'banco do brasil': ['brasil', 'bb'], 'pagbank': ['pagbank', 'pagseguro'],
+        'will bank': ['will'], 'banco pan': ['pan'], 'amazon': ['amazon']
+      };
+      const tokens = aliases[bankNorm] || (bankNorm ? [bankNorm] : []);
+      const matches = cards.filter(c => {
+        const name = normalizeName(c.name);
+        return tokens.some(tok => tok && name.includes(tok));
+      });
+      if (matches.length === 1) return { card: matches[0], ambiguous: false };
+      if (matches.length > 1) return { card: null, ambiguous: true };
+      return { card: null, ambiguous: false };
+    }
+
+    function inboxInstallmentsCount(item) {
+      const meta = parseInboxMeta(item);
+      const m = String(meta.installments).match(/(\d{1,2})\s*x/i) ||
+        String(item.rawText || '').match(/(\d{1,2})\s*x\s*(?:de\s*)?r\$/i);
+      const count = m ? parseInt(m[1], 10) : 1;
+      return Math.min(Math.max(count || 1, 1), 24);
+    }
+
+    // Prévia da alocação: cartão + fatura pela regra do Melhor Dia.
+    function inboxCardAllocation(item) {
+      if (!isCreditCardInboxItem(item)) return null;
+      const { card, ambiguous } = findCardForInboxItem(item);
+      const meta = parseInboxMeta(item);
+      const count = inboxInstallmentsCount(item);
+      if (!card) return { card: null, ambiguous, meta, count };
+      const dateIso = item.date || todayIso();
+      const firstMonthKey = computeFirstInvoiceMonthKey(dateIso, card);
+      const amount = Number(item.amount) || 0;
+      return {
+        card, ambiguous, meta, count, dateIso, firstMonthKey,
+        each: count > 0 ? Number((amount / count).toFixed(2)) : amount,
+        purchaseDay: Number(dateIso.slice(8, 10))
+      };
+    }
+
     function renderInbox() {
       const listEl = document.getElementById('inbox-list');
       const items = [...(state.pendingInbox || [])].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
@@ -5202,6 +5290,18 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       }
       listEl.innerHTML = items.map(item => {
         const catName = item.categoryName || (item.categoryId ? (state.categories.find(c => c.id === item.categoryId) || {}).name : '');
+        const alloc = inboxCardAllocation(item);
+        const allocHtml = !alloc ? '' : alloc.card
+          ? `<div class="rounded-xl bg-indigo-500/10 border border-indigo-500/30 px-3 py-2 text-[11px] leading-relaxed text-indigo-800 dark:text-indigo-200">
+               💳 <strong>Vai para o cartão ${escapeHtml(alloc.card.name)}</strong> (Melhor dia ${alloc.card.bestDay})<br/>
+               Compra em ${formatDateBR(alloc.dateIso)} → <strong>fatura de ${formatShortMonth(alloc.firstMonthKey)}</strong> (venc. dia ${alloc.card.dueDay})${alloc.count > 1 ? ` • ${alloc.count}x de ${formatBRL(alloc.each)}` : ''}<br/>
+               <span class="opacity-80">${alloc.purchaseDay >= Number(alloc.card.bestDay)
+                 ? 'Dia da compra ≥ melhor dia: cai na fatura do mês seguinte.'
+                 : 'Dia da compra < melhor dia: fica na fatura deste mês.'} Ao confirmar, entra como compra nesse cartão — não como lançamento avulso.</span>
+             </div>`
+          : `<div class="rounded-xl bg-amber-500/10 border border-amber-500/40 px-3 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+               ⚠ Compra no cartão de crédito${alloc.meta.bank ? ' (' + escapeHtml(alloc.meta.bank) + ')' : ''}, mas ${alloc.ambiguous ? 'há mais de um cartão possível' : 'não achei o cartão correspondente'} nos seus cartões. Toque em <strong>Editar antes de confirmar</strong> e escolha o cartão — assim ela cai na fatura certa pelo Melhor Dia.
+             </div>`;
         return `
           <div class="glass-card rounded-2xl p-4 space-y-2.5">
             <div class="flex items-start justify-between gap-3">
@@ -5213,6 +5313,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
                 </div>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${item.date ? formatDateBR(item.date) + ' • ' : ''}${escapeHtml(catName || 'Sem categoria sugerida')}${item.paymentMethod ? ' • ' + escapeHtml(item.paymentMethod) : ''}</p>
                 ${item.rawText ? `<p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">${escapeHtml(item.rawText)}</p>` : ''}
+                ${allocHtml}
               </div>
               <span class="text-sm font-mono font-bold shrink-0 ${item.kind === 'income' || item.kind === 'receivable' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${(Number(item.amount) > 0) ? formatBRL(item.amount) : 'A confirmar'}</span>
             </div>
@@ -5257,6 +5358,28 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         return;
       }
       const type = item.kind === 'income' ? 'income' : 'expense';
+      const alloc = inboxCardAllocation(item);
+      if (alloc && !alloc.card) {
+        showToast('Escolha o cartão antes de confirmar, para cair na fatura certa.', 'warning');
+        editInboxItem(itemId);
+        return;
+      }
+      if (alloc && alloc.card) {
+        addCardPurchase(alloc.card, {
+          description: item.description,
+          purchaseDate: alloc.dateIso,
+          categoryId: item.categoryId || resolveCategoryIdByName(item.categoryName, type),
+          totalAmount: Number(item.amount),
+          count: alloc.count
+        });
+        selectedCardId = alloc.card.id;
+        removeInboxItem(itemId);
+        markInboxSeen(itemId);
+        saveState();
+        renderAll();
+        showToast(`Confirmada no cartão ${alloc.card.name} — fatura de ${formatShortMonth(alloc.firstMonthKey)} (venc. dia ${alloc.card.dueDay})!`, 'success');
+        return;
+      }
       state.transactions.push({
         id: uid('tx'),
         type,
@@ -5272,6 +5395,16 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
       saveState();
       renderAll();
       showToast('Sugestão confirmada e lançada nas contas!', 'success');
+    }
+
+    function preselectInboxCard(item) {
+      const alloc = inboxCardAllocation(item);
+      if (!alloc || !alloc.card) return;
+      const cardSel = document.getElementById('tx-card-id');
+      if (cardSel) cardSel.value = alloc.card.id;
+      const instSel = document.getElementById('tx-card-installments');
+      if (instSel) instSel.value = String(alloc.count);
+      onTxCardChange();
     }
 
     function openTransactionModalFromInbox(item) {
@@ -5290,6 +5423,7 @@ kind: "income" | "expense" | "receivable" — amount pode ser null quando descon
         isRecurring: false
       });
       document.getElementById('tx-modal-title').textContent = 'Confirmar sugestão — editar antes de lançar';
+      preselectInboxCard(item);
     }
 
     function editInboxItem(itemId) {
